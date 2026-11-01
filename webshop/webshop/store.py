@@ -70,6 +70,18 @@ def get_current_store():
 	return None
 
 
+def get_request_store_any():
+	"""The store the request's host resolves to, enabled or not (e.g. to show a not-yet-launched store's listing intro),
+	or None."""
+	if not getattr(frappe.local, "request", None):
+		return None
+	for resolver in frappe.get_hooks("webshop_store_resolver"):
+		store = frappe.get_attr(resolver)()
+		if store and frappe.db.exists("Webshop Store", store):
+			return store
+	return None
+
+
 def is_multi_store():
 	"""True once any store exists — store-scoped pages then must not be served from a
 	path-keyed HTML cache shared across hosts."""

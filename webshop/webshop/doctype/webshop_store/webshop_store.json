@@ -180,14 +180,15 @@
    "label": "Product Listing"
   },
   {
-   "description": "HTML shown above this store's All Products listing, e.g. a \"coming soon\" note and an enquiry form. Scripts run, so only trusted content.",
+   "description": "HTML shown above this store's All Products listing, also while the store is disabled (e.g. a \"coming soon\" note and an enquiry form before launch). Not sanitized and scripts run, so only trusted content.",
    "fieldname": "listing_intro",
    "fieldtype": "HTML Editor",
-   "label": "Listing Intro"
+   "label": "Listing Intro",
+   "ignore_xss_filter": 1
   }
  ],
  "links": [],
- "modified": "2026-11-01 12:00:00.000000",
+ "modified": "2026-11-01 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Webshop",
  "name": "Webshop Store",
