@@ -27,7 +27,9 @@
   "column_break_display",
   "allow_items_not_in_stock",
   "show_quantity_in_website",
-  "show_contact_us_button"
+  "show_contact_us_button",
+  "listing_section",
+  "listing_intro"
  ],
  "fields": [
   {
@@ -171,10 +173,21 @@
    "fieldname": "show_contact_us_button",
    "fieldtype": "Check",
    "label": "Show Contact Us Button"
+  },
+  {
+   "fieldname": "listing_section",
+   "fieldtype": "Section Break",
+   "label": "Product Listing"
+  },
+  {
+   "description": "HTML shown above this store's All Products listing, e.g. a \"coming soon\" note and an enquiry form. Scripts run, so only trusted content.",
+   "fieldname": "listing_intro",
+   "fieldtype": "HTML Editor",
+   "label": "Listing Intro"
   }
  ],
  "links": [],
- "modified": "2026-10-26 12:00:00.000000",
+ "modified": "2026-11-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Webshop",
  "name": "Webshop Store",

@@ -7,6 +7,7 @@
 {% endblock header %}
 
 {% block page_content %}
+{% if listing_intro %}<div class="webshop-store-intro mb-6">{{ listing_intro | safe }}</div>{% endif %}
 <div class="row">
 	<!-- Items section -->
 	<div id="product-listing" class="col-12 order-2 col-md-9 order-md-2 item-card-group-section">
