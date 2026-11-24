@@ -82,6 +82,40 @@ def get_request_store_any():
 	return None
 
 
+def store_website_items(store):
+	"""The Website Items ``store`` sells: those whose Webshop Store it is, and those that list it among
+	their further stores (``additional_stores``, child Website Item Store)."""
+	primary = frappe.get_all("Website Item", filters={"webshop_store": store}, pluck="name")
+	further = frappe.get_all(
+		"Website Item Store",
+		filters={"webshop_store": store, "parenttype": "Website Item", "parentfield": "additional_stores"},
+		pluck="parent",
+	)
+	return sorted(set(primary) | set(further))
+
+
+def sells_in_store(web_item, store):
+	"""True when Website Item ``web_item`` (a name or a document) is sold in ``store``. A document is read
+	as it stands in memory (a page being rendered); a name is read from the database, never a cache."""
+	if not isinstance(web_item, str):
+		return web_item.webshop_store == store or any(
+			row.webshop_store == store for row in web_item.get("additional_stores") or []
+		)
+	if frappe.db.get_value("Website Item", web_item, "webshop_store") == store:
+		return True
+	return bool(
+		frappe.db.exists(
+			"Website Item Store",
+			{
+				"parent": web_item,
+				"parenttype": "Website Item",
+				"parentfield": "additional_stores",
+				"webshop_store": store,
+			},
+		)
+	)
+
+
 def is_multi_store():
 	"""True once any store exists — store-scoped pages then must not be served from a
 	path-keyed HTML cache shared across hosts."""

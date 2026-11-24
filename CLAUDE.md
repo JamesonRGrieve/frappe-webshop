@@ -37,6 +37,11 @@ stores per site**.
   return the overlaid copy for the request / for a company. No resolver, no request, or no store →
   Webshop Settings unchanged (exact upstream behaviour). `is_multi_store()` = any enabled store.
 - **`Website Item.webshop_store`** (new Link field): which store sells the item.
+- **`Website Item.additional_stores`** ("Also Sold In", child `Website Item Store`, new doctype): further stores
+  that also sell the item (operator 2026-11-23: a part may list in several stores). `store.store_website_items(store)`
+  is a store's item set (its own + those listing it), `store.sells_in_store(item, store)` the one check; every
+  store-scoped path below goes through them. Each store prices the item from its own price list (the store's
+  `price_list` via `overlay_store`), so a seller that wants one price everywhere writes it to each store's list.
 - **Store-scoped coupon codes.** `Coupon Code.webshop_store` (custom Link field, optional; empty =
   every store) makes `coupon_code` unique **per store** instead of site-wide.
   `store.scope_coupon_codes_to_stores()` (after_install + patch `scope_coupon_codes_to_stores`,
@@ -92,15 +97,15 @@ stores per site**.
 |---|---|
 | `webshop_settings.get_shopping_cart_settings()` | returns `get_store_settings(...)` — the single seam every cart path reads |
 | `shopping_cart/cart.py` | `get_cart_quotation`, `place_order`, `apply_cart_settings`, `get_party` read through `get_shopping_cart_settings()`; `_get_cart_quotation` scopes the reused draft cart to the store's company and creates new carts with the store's company/series; `apply_coupon_code` looks codes up among the cart's store's and store-less codes only (no store → store-less only, i.e. upstream on a single-store site) |
-| `product_data_engine/query.py` `ProductQuery.__init__` | store-overlaid settings + `webshop_store` filter |
-| `templates/pages/product_search.py` | SQL search and Redisearch results filtered to the store |
-| `website_item.WebsiteItem.get_context` | another store's product → `PageDoesNotExistError`; multi-store → `no_cache` |
+| `product_data_engine/query.py` `ProductQuery.__init__` | store-overlaid settings + a `name in store_website_items(store)` filter |
+| `templates/pages/product_search.py` | SQL search (`webshop_store` or an `additional_stores` row) and Redisearch results (`store_website_items`) filtered to the store |
+| `website_item.WebsiteItem.get_context` | a product the store doesn't sell (`sells_in_store`) → `PageDoesNotExistError`; multi-store → `no_cache` |
 | `override_doctype/item_group.ItemGroup.get_context` | multi-store → `no_cache` |
-| `crud_events/quotation/validate_shopping_cart_items` | cart lines must be the store's Website Items |
+| `crud_events/quotation/validate_shopping_cart_items` | cart lines must be Website Items the store sells (`sells_in_store`) |
 | `crud_events/price_list/check_impact_on_cart` | currency change re-validates stores using the price list |
 | `override_doctype/payment_request` | success URL + gateway account from the selling company's store |
 | `templates/pages/order.py` | `enabled_checkout` from the order company's store |
-| `website_item.json` | `webshop_store` field (+ `modified` bump so migrate syncs it) |
+| `website_item.json` | `webshop_store` and `additional_stores` fields (+ `modified` bump so migrate syncs them) |
 | ERPNext `Coupon Code` (not edited; customised from here) | `webshop_store` custom field, `coupon_code` unique → per-store (Property Setter + dropped index + validate hook); eligibility + per-customer limit fields, eligible emails normalised on validate |
 | ERPNext `Pricing Rule` (not edited; customised from here) | per-customer limit, shipping discount, eligibility and discount-limit fields, validated (`crud_events/pricing_rule`); enforced on selling documents (`crud_events/sales_document/enforce_rule_limits`) |
 | ERPNext `Shipping Rule` (not edited; `override_doctype_class`) | `override_doctype/shipping_rule.WebshopShippingRule`: charge row less the shipping discount |
@@ -113,6 +118,7 @@ store's HTML is served on another store's host.
 ## Testing
 
 `bench --site <site> run-tests --app webshop --module webshop.webshop.doctype.webshop_store.test_webshop_store`
+(several stores per item: `...webshop_store.test_website_item_stores`)
 (real DB, ERPNext test fixtures); store-scoped coupons: `...webshop_store.test_coupon_code_store`;
 discount limits: `webshop.webshop.discounts.test_coupon_limits`, `...discounts.test_shipping_discounts`,
 `...discounts.test_rule_limits`.

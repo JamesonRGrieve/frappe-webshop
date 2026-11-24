@@ -14,6 +14,7 @@
   "variant_of",
   "published",
   "webshop_store",
+  "additional_stores",
   "column_break_3",
   "item_code",
   "item_name",
@@ -206,6 +207,13 @@
    "options": "Webshop Store"
   },
   {
+   "description": "Further storefronts that also sell this item, beside its Webshop Store. Each store prices it from its own price list.",
+   "fieldname": "additional_stores",
+   "fieldtype": "Table",
+   "label": "Also Sold In",
+   "options": "Website Item Store"
+  },
+  {
    "default": "0",
    "depends_on": "has_variants",
    "fetch_from": "item_code.has_variants",
@@ -356,7 +364,7 @@
  "index_web_pages_for_search": 1,
  "links": [],
  "make_attachments_public": 1,
- "modified": "2026-10-03 12:00:00.000000",
+ "modified": "2026-11-23 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "Webshop",
  "name": "Website Item",

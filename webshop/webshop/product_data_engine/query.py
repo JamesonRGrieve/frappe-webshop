@@ -6,7 +6,7 @@ from frappe.utils import flt
 
 from webshop.webshop.doctype.item_review.item_review import get_customer
 from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
-from webshop.webshop.store import get_store_settings
+from webshop.webshop.store import get_store_settings, store_website_items
 from webshop.webshop.utils.product import get_non_stock_item_status
 
 
@@ -27,9 +27,10 @@ class ProductQuery:
 
 		self.or_filters = []
 		self.filters = [["published", "=", 1]]
-		# fork (multi-store): a store's host lists only that store's Website Items
+		# fork (multi-store): a store's host lists only that store's Website Items (its own and those that
+		# list it among their further stores); a store selling nothing matches no name
 		if self.settings.get("webshop_store"):
-			self.filters.append(["webshop_store", "=", self.settings.webshop_store])
+			self.filters.append(["name", "in", store_website_items(self.settings.webshop_store) or [""]])
 		self.fields = [
 			"web_item_name",
 			"name",

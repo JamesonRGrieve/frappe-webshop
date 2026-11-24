@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from webshop.webshop.store import get_current_store
+from webshop.webshop.store import get_current_store, sells_in_store
 
 
 def execute(doc, method=None):
@@ -9,16 +9,21 @@ def execute(doc, method=None):
 		return
 
 	webshop_settings = frappe.get_cached_doc("Webshop Settings")
-	# fork (multi-store): on a store's host, only that store's Website Items count
+	# fork (multi-store): on a store's host, only that store's Website Items count: its own, and those
+	# that list it among their further stores
 	store = get_current_store()
-	web_item_filters = {"webshop_store": store} if store else {}
+
+	def store_web_item(item_code):
+		name = frappe.db.exists("Website Item", {"item_code": item_code})
+		return name if name and (not store or sells_in_store(name, store)) else None
+
 	for item in doc.items:
-		has_web_item = frappe.db.exists("Website Item", {"item_code": item.item_code, **web_item_filters})
+		has_web_item = store_web_item(item.item_code)
 
 		# If variant is unpublished but template is published: valid
 		template = frappe.get_cached_value("Item", item.item_code, "variant_of")
 		if template and not has_web_item:
-			has_web_item = frappe.db.exists("Website Item", {"item_code": template, **web_item_filters})
+			has_web_item = store_web_item(template)
 
 		if store and not has_web_item:
 			frappe.throw(

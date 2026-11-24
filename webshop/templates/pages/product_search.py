@@ -15,7 +15,7 @@ from webshop.webshop.redisearch_utils import (
 	is_redisearch_enabled,
 )
 from webshop.webshop.shopping_cart.product_info import set_product_info_for_website
-from webshop.webshop.store import get_current_store
+from webshop.webshop.store import get_current_store, store_website_items
 
 no_cache = 1
 
@@ -50,7 +50,9 @@ def get_product_data(search=None, start=0, limit=12):
 	# fork (multi-store): on a store's host, search only that store's items
 	store = get_current_store()
 	if store:
-		query += " and webshop_store = %(store)s"
+		query += """ and (webshop_store = %(store)s or name in (
+			select parent from `tabWebsite Item Store`
+			where parenttype = 'Website Item' and parentfield = 'additional_stores' and webshop_store = %(store)s))"""
 
 	# search term condition
 	if search:
@@ -120,7 +122,7 @@ def product_search(query, limit=10, fuzzy_search=True):
 	# fork (multi-store): the index spans every store; keep only this store's items
 	store = get_current_store()
 	if store:
-		store_items = set(frappe.get_all("Website Item", filters={"webshop_store": store}, pluck="name"))
+		store_items = set(store_website_items(store))
 		search_results["results"] = [r for r in search_results["results"] if r.get("name") in store_items]
 
 	search_results["results"] = sorted(
