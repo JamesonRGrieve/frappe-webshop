@@ -20,6 +20,9 @@ on_session_creation = [
 	"webshop.webshop.utils.portal.update_debtors_account",
 	"webshop.webshop.shopping_cart.utils.set_cart_count",
 ]
+# fork (multi-store): templates link a store page at its path on the request's host (store.public_route)
+jinja = {"methods": ["webshop.webshop.store.public_route"]}
+
 update_website_context = [
 	"webshop.webshop.shopping_cart.utils.update_website_context",
 ]

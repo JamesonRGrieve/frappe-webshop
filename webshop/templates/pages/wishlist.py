@@ -7,6 +7,7 @@ from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
 )
 from webshop.webshop.shopping_cart.cart import _set_price_list, get_party
+from webshop.webshop.store import public_routes
 
 
 def get_context(context):
@@ -45,19 +46,22 @@ def get_wishlist_items():
 	if not frappe.db.exists("Wishlist", frappe.session.user):
 		return []
 
-	return frappe.db.get_all(
-		"Wishlist Item",
-		filters={"parent": frappe.session.user},
-		fields=[
-			"web_item_name",
-			"item_code",
-			"item_name",
-			"website_item",
-			"warehouse",
-			"image",
-			"item_group",
-			"route",
-		],
+	# fork (multi-store): each item linked at its path on this host
+	return public_routes(
+		frappe.db.get_all(
+			"Wishlist Item",
+			filters={"parent": frappe.session.user},
+			fields=[
+				"web_item_name",
+				"item_code",
+				"item_name",
+				"website_item",
+				"warehouse",
+				"image",
+				"item_group",
+				"route",
+			],
+		)
 	)
 
 

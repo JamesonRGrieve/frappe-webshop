@@ -8,7 +8,7 @@ from frappe.website.utils import clear_cache
 from frappe.website.website_generator import WebsiteGenerator
 
 from webshop.webshop.product_data_engine.filters import ProductFiltersBuilder
-from webshop.webshop.store import is_multi_store
+from webshop.webshop.store import is_multi_store, public_routes
 
 
 class WebshopItemGroup(ItemGroup, WebsiteGenerator):
@@ -133,7 +133,8 @@ def get_parent_item_groups(item_group_name, from_item=False):
 		order_by="lft asc",
 	)
 
-	return base_parents + parent_groups
+	# fork (multi-store): linked at their path on this host
+	return base_parents + public_routes(parent_groups)
 
 
 def invalidate_cache_for(doc, item_group=None):

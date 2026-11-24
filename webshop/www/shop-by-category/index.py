@@ -1,6 +1,8 @@
 import frappe
 from frappe import _
 
+from webshop.webshop.store import public_routes
+
 sitemap = 1
 
 
@@ -57,10 +59,12 @@ def get_category_records(categories):
 
 	for category in categories:
 		if category == "item_group":
-			categorical_data["item_group"] = frappe.db.get_all(
-				"Item Group",
-				filters={"show_in_website": 1},
-				fields=["name", "parent_item_group", "is_group", "image", "route"],
+			categorical_data["item_group"] = public_routes(
+				frappe.db.get_all(
+					"Item Group",
+					filters={"show_in_website": 1},
+					fields=["name", "parent_item_group", "is_group", "image", "route"],
+				)
 			)
 		else:
 			field_type = website_item_meta.get_field(category).fieldtype

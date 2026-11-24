@@ -6,7 +6,7 @@ from frappe.utils import flt
 
 from webshop.webshop.doctype.item_review.item_review import get_customer
 from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
-from webshop.webshop.store import get_store_settings, store_website_items
+from webshop.webshop.store import get_store_settings, public_route, store_website_items
 from webshop.webshop.utils.product import get_non_stock_item_status
 
 
@@ -240,6 +240,7 @@ class ProductQuery:
 				self.get_stock_availability(item)
 
 			item.in_cart = item.item_code in cart_items
+			item.route = public_route(item.route)  # fork (multi-store): linked at its path on this host
 
 			item.wished = False
 			if frappe.db.exists(

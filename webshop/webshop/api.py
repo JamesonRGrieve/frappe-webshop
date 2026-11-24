@@ -9,6 +9,7 @@ from frappe.utils import cint
 from webshop.webshop.doctype.override_doctype.item_group import get_child_groups_for_website
 from webshop.webshop.product_data_engine.filters import ProductFiltersBuilder
 from webshop.webshop.product_data_engine.query import ProductQuery
+from webshop.webshop.store import public_routes
 
 
 @frappe.whitelist(allow_guest=True)
@@ -50,7 +51,7 @@ def get_product_filter_data(query_args=None):
 
 	sub_categories = []
 	if item_group:
-		sub_categories = get_child_groups_for_website(item_group, immediate=True)
+		sub_categories = public_routes(get_child_groups_for_website(item_group, immediate=True))
 
 	engine = ProductQuery()
 

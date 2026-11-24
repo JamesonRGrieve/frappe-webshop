@@ -21,7 +21,13 @@ from webshop.webshop.redisearch_utils import (
 	update_index_for_item,
 )
 from webshop.webshop.shopping_cart.cart import _set_price_list, get_party
-from webshop.webshop.store import get_current_store, is_multi_store, sells_in_store
+from webshop.webshop.store import (
+	get_current_store,
+	is_multi_store,
+	public_route,
+	public_routes,
+	sells_in_store,
+)
 from webshop.webshop.variant_selector.item_variants_cache import (
 	ItemVariantsCacheManager,
 )
@@ -297,7 +303,7 @@ class WebsiteItem(WebsiteGenerator):
 
 		safe_description = frappe.utils.to_markdown(self.description)
 
-		context.metatags.url = frappe.utils.get_url() + "/" + context.route
+		context.metatags.url = frappe.utils.get_url() + "/" + public_route(context.route)
 
 		if context.website_image:
 			if context.website_image.startswith("http"):
@@ -370,7 +376,8 @@ class WebsiteItem(WebsiteGenerator):
 			.where((ri.parent == self.name) & (wi.published == 1))
 			.orderby(ri.idx)
 		)
-		items = query.run(as_dict=True)
+		# fork (multi-store): linked at their path on this host
+		items = public_routes(query.run(as_dict=True))
 
 		if settings.show_price:
 			is_guest = frappe.session.user == "Guest"

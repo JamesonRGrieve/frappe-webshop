@@ -16,7 +16,7 @@ from frappe.utils.nestedset import get_root_of
 from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
 )
-from webshop.webshop.store import apply_store_terms, coupon_store_filters
+from webshop.webshop.store import apply_store_terms, coupon_store_filters, public_route
 from webshop.webshop.utils.product import get_web_item_qty_in_stock
 
 
@@ -364,6 +364,7 @@ def decorate_quotation_doc(doc):
 				fields = fields[2:]
 
 		d.update(frappe.db.get_value("Website Item", {"item_code": item_code}, fields, as_dict=True))
+		d.route = public_route(d.get("route"))  # fork (multi-store): linked at its path on this host
 
 		website_warehouse = frappe.get_cached_value(
 			"Website Item", {"item_code": item_code}, "website_warehouse"

@@ -82,6 +82,27 @@ def get_request_store_any():
 	return None
 
 
+def public_route(route):
+	"""The path a stored route is linked at on this request's host. Each ``webshop_route_resolver`` hook (a
+	callable taking a route without its leading slash, registered by another app; JamesonRGrieve/frappe-public-site-
+	router drops the host's own route prefix) maps it in turn. A leading slash is kept. No resolver, no request or no
+	route → the route unchanged (exact upstream behaviour)."""
+	if not route or not getattr(frappe.local, "request", None):
+		return route
+	path = route.lstrip("/")
+	for resolver in frappe.get_hooks("webshop_route_resolver"):
+		path = frappe.get_attr(resolver)(path)
+	return f"/{path}" if route.startswith("/") else path
+
+
+def public_routes(rows):
+	"""``rows`` (dicts carrying a ``route``) with each route as ``public_route`` links it; changed in place."""
+	for row in rows:
+		if row.get("route"):
+			row["route"] = public_route(row["route"])
+	return rows
+
+
 def store_website_items(store):
 	"""The Website Items ``store`` sells: those whose Webshop Store it is, and those that list it among
 	their further stores (``additional_stores``, child Website Item Store)."""

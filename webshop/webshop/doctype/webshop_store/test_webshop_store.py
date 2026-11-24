@@ -15,6 +15,8 @@ from webshop.webshop.store import (
 	get_document_store_settings,
 	is_multi_store,
 	overlay_store,
+	public_route,
+	public_routes,
 )
 
 test_dependencies = ["Price List", "Customer Group", "Currency Exchange"]
@@ -108,6 +110,33 @@ class TestWebshopStore(FrappeTestCase):
 		self.assertEqual(settings.company, "_Test Company")
 		self.assertFalse(settings.get("webshop_store"))
 
+	def test_public_route_unchanged_without_a_request(self):
+		frappe.local.request = None
+		self.assertEqual(public_route("zx/etsy-mug"), "zx/etsy-mug")
+		self.assertEqual(public_route("/zx/etsy-mug"), "/zx/etsy-mug")
+		self.assertIsNone(public_route(None))
+		self.assertEqual(
+			public_routes([{"route": "zx/a"}, {"route": None}]), [{"route": "zx/a"}, {"route": None}]
+		)
+
+	def test_public_route_applies_each_resolver_and_keeps_a_leading_slash(self):
+		from unittest.mock import patch
+
+		from werkzeug.test import EnvironBuilder
+		from werkzeug.wrappers import Request
+
+		frappe.local.request = Request(EnvironBuilder(base_url="http://shop.test/").get_environ())
+		try:
+			with (
+				patch("frappe.get_hooks", return_value=["resolver"]),
+				patch("frappe.get_attr", return_value=lambda route: route.removeprefix("zx/")),
+			):
+				self.assertEqual(public_route("zx/etsy-mug"), "etsy-mug")
+				self.assertEqual(public_route("/zx/etsy-mug"), "/etsy-mug")
+				self.assertEqual(public_routes([{"route": "zx/a"}]), [{"route": "a"}])
+		finally:
+			frappe.local.request = None
+
 	def test_is_multi_store(self):
 		self.assertTrue(is_multi_store())
 		frappe.db.set_value("Webshop Store", HUB, "enabled", 0)
@@ -122,7 +151,6 @@ class TestWebshopStore(FrappeTestCase):
 		self.assertEqual(
 			get_document_store_settings(base, "Quotation", quotation.name).webshop_store, second.name
 		)
-
 
 	def test_store_order_terms_reach_the_sales_order(self):
 		from erpnext.selling.doctype.quotation.quotation import make_sales_order

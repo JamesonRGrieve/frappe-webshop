@@ -43,7 +43,8 @@
 					{% if variant_of %}
 					<span class="item-subtitle mr-2">
 						{{ _('Variant of') }}
-						<a href="{{frappe.db.get_value('Website Item', {'item_code': variant_of}, 'route') or '#'}}">
+						{%- set variant_of_route = frappe.db.get_value('Website Item', {'item_code': variant_of}, 'route') %}
+						<a href="{{ ('/' ~ public_route(variant_of_route)) if variant_of_route else '#' }}">
 							{{ variant_of }}
 						</a>
 					</span>

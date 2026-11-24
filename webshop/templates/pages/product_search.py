@@ -15,7 +15,7 @@ from webshop.webshop.redisearch_utils import (
 	is_redisearch_enabled,
 )
 from webshop.webshop.shopping_cart.product_info import set_product_info_for_website
-from webshop.webshop.store import get_current_store, store_website_items
+from webshop.webshop.store import get_current_store, public_routes, store_website_items
 
 no_cache = 1
 
@@ -68,7 +68,8 @@ def get_product_data(search=None, start=0, limit=12):
 		cint(start),
 	)
 
-	return frappe.db.sql(query, {"search": search, "store": store}, as_dict=1)  # nosemgrep
+	# fork (multi-store): each item linked at its path on this host
+	return public_routes(frappe.db.sql(query, {"search": search, "store": store}, as_dict=1))  # nosemgrep
 
 
 @frappe.whitelist(allow_guest=True)
@@ -125,8 +126,8 @@ def product_search(query, limit=10, fuzzy_search=True):
 		store_items = set(store_website_items(store))
 		search_results["results"] = [r for r in search_results["results"] if r.get("name") in store_items]
 
-	search_results["results"] = sorted(
-		search_results["results"], key=lambda k: frappe.utils.cint(k["ranking"]), reverse=True
+	search_results["results"] = public_routes(
+		sorted(search_results["results"], key=lambda k: frappe.utils.cint(k["ranking"]), reverse=True)
 	)
 
 	return search_results
@@ -151,7 +152,7 @@ def get_category_suggestions(query):
 			filters={"name": ["like", "%{0}%".format(query)], "show_in_website": 1},
 			fields=["name", "route"],
 		)
-		search_results["results"] = categories
+		search_results["results"] = public_routes(categories)
 		return search_results
 
 	if not query:
@@ -160,7 +161,7 @@ def get_category_suggestions(query):
 	ac = frappe.cache().ft()
 	suggestions = ac.sugget(WEBSITE_ITEM_CATEGORY_AUTOCOMPLETE, query, num=10, with_payloads=True)
 
-	results = [json.loads(s.payload) for s in suggestions]
+	results = public_routes([json.loads(s.payload) for s in suggestions])
 
 	search_results["results"] = results
 
