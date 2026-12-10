@@ -98,10 +98,9 @@ webshop.ProductList = class {
 	}
 
 	get_item_details(item, settings) {
+		// fork (storefront): no "<item group> | Item Code : <code>" line on the public card; the group and the
+		// internal item code are back-office data (operator, 2026-12-10: the public pages are marketing).
 		let details = `
-			<p class="product-code">
-				${item.item_group} | ${__("Item Code")} : ${item.item_code}
-			</p>
 			<div class="mt-2" style="color: var(--gray-600) !important; font-size: 13px;">
 				${item.short_description || ""}
 			</div>

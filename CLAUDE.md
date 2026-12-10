@@ -110,6 +110,7 @@ stores per site**.
 | ERPNext `Pricing Rule` (not edited; customised from here) | per-customer limit, shipping discount, eligibility and discount-limit fields, validated (`crud_events/pricing_rule`); enforced on selling documents (`crud_events/sales_document/enforce_rule_limits`) |
 | ERPNext `Shipping Rule` (not edited; `override_doctype_class`) | `override_doctype/shipping_rule.WebshopShippingRule`: charge row less the shipping discount |
 | `hooks.py` | the overrides and `doc_events` above (Quotation, Sales Order, Sales Invoice, Pricing Rule, Coupon Code) |
+| `public/js/product_ui/list.js` `get_item_details`, `grid.js` `get_card_body_html` | `# fork (storefront)`: the public product cards print no item group and no item code (back-office data on a marketing page, operator 2026-12-10); the product page's own Item Code line is unchanged |
 
 **Invariant:** Frappe's rendered-page cache is keyed by route only (`frappe.website.utils.cache_html`),
 so any page whose content depends on the store must be `no_cache` in multi-store mode, or one

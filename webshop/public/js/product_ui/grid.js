@@ -76,9 +76,7 @@ webshop.ProductGrid = class {
 		}
 
 		body_html += `</div>`;
-		body_html += `<div class="product-category" itemprop="name">${
-			item.item_group || ""
-		}</div>`;
+		// fork (storefront): no item group line on the public card (see list.js get_item_details).
 
 		if (item.formatted_price) {
 			body_html += this.get_price_html(item);
