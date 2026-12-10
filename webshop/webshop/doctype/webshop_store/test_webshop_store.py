@@ -8,6 +8,7 @@ the app that implements the webshop_store_resolver hook."""
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from webshop.patches.add_webshop_store_to_orders import execute as run_order_store_patch
 from webshop.webshop.doctype.webshop_settings.webshop_settings import get_shopping_cart_settings
 from webshop.webshop.store import (
 	apply_store_terms,
@@ -178,3 +179,14 @@ class TestWebshopStore(FrappeTestCase):
 		quotation = self.make_store_quotation(HUB)
 		apply_store_terms(quotation, frappe.get_doc("Webshop Settings"))
 		self.assertFalse(quotation.get("terms"))
+
+	# migration
+	def test_order_store_patch_is_idempotent(self):
+		run_order_store_patch()
+		run_order_store_patch()
+		for doctype in ("Quotation", "Sales Order"):
+			field = frappe.get_meta(doctype).get_field("webshop_store")
+			self.assertEqual((field.fieldtype, field.options, field.read_only), ("Link", "Webshop Store", 1))
+			self.assertEqual(
+				frappe.db.count("Custom Field", {"dt": doctype, "fieldname": "webshop_store"}), 1
+			)

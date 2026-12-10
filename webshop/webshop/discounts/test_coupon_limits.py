@@ -9,7 +9,7 @@ from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
 
-from webshop.patches import add_discount_limits
+from webshop.patches.add_discount_limits import execute as run_discount_limits_patch
 from webshop.webshop.discounts.coupon_limits import (
 	CouponLimitReachedError,
 	CouponNotEligibleError,
@@ -232,8 +232,8 @@ class TestCouponLimits(FrappeTestCase):
 			make_rule(title="_Test Automatic Limit", coupon_code_based=0, maximum_use_per_customer=1)
 
 	def test_patch_is_idempotent(self):
-		add_discount_limits.execute()
-		add_discount_limits.execute()
+		run_discount_limits_patch()
+		run_discount_limits_patch()
 		for doctype in ("Coupon Code", "Pricing Rule"):
 			self.assertTrue(frappe.get_meta(doctype).has_field("maximum_use_per_customer"))
 		self.assertEqual(

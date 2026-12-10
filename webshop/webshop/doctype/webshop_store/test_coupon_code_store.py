@@ -11,11 +11,12 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from webshop.patches import scope_coupon_codes_to_stores as coupon_patch
+from webshop.patches.scope_coupon_codes_to_stores import execute as run_coupon_patch
+
 # Imported before any test patches the resolver: Frappe imports doc_event modules lazily, and this one binds
 # get_current_store by name, so a first import inside patch(STORE_RESOLVERS[0]) would keep the mock for good and
 # leak a store into every later test (upstream's cart tests then fail with "not sold in this store").
-from webshop.webshop.crud_events.quotation import validate_shopping_cart_items  # noqa: F401
+from webshop.webshop.crud_events.quotation import validate_shopping_cart_items
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
 from webshop.webshop.doctype.website_item.website_item import make_website_item
 from webshop.webshop.shopping_cart.cart import apply_coupon_code, update_cart
@@ -196,8 +197,8 @@ class TestCouponCodeStore(StoreCartTestCase):
 
 	# migration
 	def test_patch_is_idempotent(self):
-		coupon_patch.execute()
-		coupon_patch.execute()
+		run_coupon_patch()
+		run_coupon_patch()
 		self.assertIsNone(frappe.db.get_column_index(COUPON_TABLE, "coupon_code", unique=True))
 		self.assertTrue(frappe.get_meta("Coupon Code").has_field("webshop_store"))
 		self.assertEqual(frappe.get_meta("Coupon Code").get_field("coupon_code").unique, 0)
@@ -212,5 +213,5 @@ class TestCouponCodeStore(StoreCartTestCase):
 	def test_patch_drops_a_restored_unique_index(self):
 		frappe.db.sql_ddl(f"ALTER TABLE `{COUPON_TABLE}` ADD UNIQUE INDEX coupon_code (coupon_code)")
 		self.assertIsNotNone(frappe.db.get_column_index(COUPON_TABLE, "coupon_code", unique=True))
-		coupon_patch.execute()
+		run_coupon_patch()
 		self.assertIsNone(frappe.db.get_column_index(COUPON_TABLE, "coupon_code", unique=True))

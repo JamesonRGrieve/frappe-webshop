@@ -11,7 +11,7 @@ from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
 
-from webshop.patches import add_rule_limits
+from webshop.patches.add_rule_limits import execute as run_rule_limits_patch
 from webshop.webshop.discounts.coupon_limits import CouponNotEligibleError
 from webshop.webshop.discounts.fields import CHEAPEST_FIRST, DEAREST_FIRST, EACH_LINE
 from webshop.webshop.discounts.rule_limits import capped, round_down, spread
@@ -289,8 +289,8 @@ class TestRuleAllotment(FrappeTestCase):
 		self.assertEqual(capped([20, 10], 0), [20, 10])
 
 	def test_patch_is_idempotent(self):
-		add_rule_limits.execute()
-		add_rule_limits.execute()
+		run_rule_limits_patch()
+		run_rule_limits_patch()
 		meta = frappe.get_meta("Pricing Rule")
 		for field in ("eligible_customer_groups", "maximum_discount_amount", "fixed_price_set_qty"):
 			self.assertTrue(meta.has_field(field), field)

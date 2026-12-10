@@ -124,6 +124,15 @@ store's HTML is served on another store's host.
 discount limits: `webshop.webshop.discounts.test_coupon_limits`, `...discounts.test_shipping_discounts`,
 `...discounts.test_rule_limits`.
 Host → store end-to-end tests live in frappe-public-site-router.
+
+**The gate** is `tools/ci.sh` (copied from frappe-crm f6c511f, the fork gate Frappe Development Manager approved,
+2026-12-10), run on a build runner by `tools/runner-ci.sh <sha> <result dir>` under a Chief of Staff GO and on every
+push by `.forgejo/workflows/ci.yml`. Every site test runs, upstream's whole suite included, as the no-regression check;
+then install, migrate twice and uninstall. Its fork knobs: `LINT_PATHS` and `COVERAGE_INCLUDE` list the files the
+fork added (100% line and branch on the non-test ones), `KNOWN_UPSTREAM_FAILURES` is empty (an entry needs evidence
+from upstream's own base on the same image), `FRONTEND_DIR` is off. A new fork module goes into both lists in the
+commit that adds it. Each fork patch is imported by its dotted module name in a test
+(`from webshop.patches.<patch> import execute`), or the gate fails `PATCH_UNTESTED`.
 Tests that patch the store resolver patch both names in `STORE_RESOLVERS` (`test_coupon_code_store`), and that
 module imports `crud_events.quotation.validate_shopping_cart_items` before any patch: Frappe imports doc_event
 modules lazily and that one binds `get_current_store` by name, so a first import inside a patch keeps the mock for
