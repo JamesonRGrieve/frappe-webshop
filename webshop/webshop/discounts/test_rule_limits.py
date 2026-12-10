@@ -14,7 +14,7 @@ from frappe.tests.utils import FrappeTestCase
 from webshop.patches.add_rule_limits import execute as run_rule_limits_patch
 from webshop.webshop.discounts.coupon_limits import CouponNotEligibleError
 from webshop.webshop.discounts.fields import CHEAPEST_FIRST, DEAREST_FIRST, EACH_LINE
-from webshop.webshop.discounts.rule_limits import capped, round_down, spread
+from webshop.webshop.discounts.rule_limits import allot, capped, enforce, gave, remove, round_down, spread
 from webshop.webshop.discounts.test_coupon_limits import ALICE, make_code, make_customer
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	STORE_A,
@@ -297,6 +297,89 @@ class TestRuleAllotment(FrappeTestCase):
 		self.assertEqual(
 			frappe.db.count("Custom Field", {"dt": "Pricing Rule", "fieldname": "minimum_customer_orders"}), 1
 		)
+
+
+class LinesDoc(frappe._dict):
+	"""Enough of a selling document for ``remove``: its lines, and taking one off."""
+
+	def remove(self, row):
+		self["items"].remove(row)
+
+
+class TestRuleEnforcement(FrappeTestCase):
+	def setUp(self):
+		frappe.set_user("Administrator")
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_eligible_transaction_rule_kept(self):
+		make_rule(apply_on="Transaction", items=[], eligible_customer_groups=[{"customer_group": OWN_GROUP}])
+		so = order()
+		self.assertEqual((so.additional_discount_percentage, so.grand_total), (10, 900))
+
+	def test_transaction_amount_rule_taken_off(self):
+		make_rule(
+			apply_on="Transaction",
+			items=[],
+			rate_or_discount="Discount Amount",
+			discount_percentage=0,
+			discount_amount=100,
+			excluded_customer_groups=[{"customer_group": OWN_GROUP}],
+		)
+		so = order()
+		self.assertEqual((so.discount_amount, so.grand_total), (0, 1000))
+
+	def test_gave(self):
+		amount = frappe._dict(rate_or_discount="Discount Amount", discount_amount=100)
+		self.assertTrue(gave(amount, frappe._dict(discount_amount=100)))
+		self.assertFalse(gave(amount, frappe._dict(discount_amount=100, additional_discount_percentage=5)))
+		self.assertFalse(
+			gave(frappe._dict(rate_or_discount="Rate", rate=10), frappe._dict(discount_amount=10))
+		)
+
+	def test_allot_without_paid_lines(self):
+		self.assertFalse(allot(frappe._dict(), [frappe._dict(is_free_item=1, qty=1), frappe._dict(qty=0)]))
+
+	def test_skips_a_deleted_rule_and_an_item_rows_transaction_rule(self):
+		# Neither reaches a real document: a rule deleted after ERPNext applied it, and a transaction rule's name on
+		# a line. A third, ineligible rule is taken off a document with no payment schedule.
+		transaction = make_rule(apply_on="Transaction", items=[], title="_Test Rule Limits Transaction")
+		ineligible = make_rule(excluded_customer_groups=[{"customer_group": OWN_GROUP}])
+		totals = []
+		doc = frappe._dict(
+			doctype="Sales Order",
+			customer="_Test Customer",
+			items=[],
+			calculate_taxes_and_totals=lambda: totals.append(1),
+		)
+		found = {"_Test Deleted Rule": [], transaction.name: [], ineligible.name: []}
+		with (
+			patch("webshop.webshop.discounts.rule_limits.item_rule_names", return_value=found),
+			patch("webshop.webshop.discounts.rule_limits.transaction_rules", return_value=[]),
+		):
+			enforce(doc)
+		self.assertEqual(totals, [1])
+
+	def test_remove_reapplies_the_other_rules(self):
+		taken, kept = make_rule(title="_Test Rule Limits Taken"), make_rule(title="_Test Rule Limits Kept")
+		both = frappe.as_json([taken.name, kept.name])
+		paid = frappe._dict(
+			item_code=ITEM,
+			qty=1,
+			price_list_rate=100,
+			rate=80,
+			uom="Nos",
+			conversion_factor=1,
+			pricing_rules=both,
+		)
+		free = frappe._dict(
+			item_code=OTHER_ITEM, qty=1, is_free_item=1, pricing_rules=frappe.as_json([taken.name])
+		)
+		doc = LinesDoc(currency="INR", items=[paid, free])
+		remove(taken, [paid, free], doc)
+		self.assertEqual(doc["items"], [paid])
+		self.assertEqual((paid.discount_percentage, paid.pricing_rules), (10, frappe.as_json([kept.name])))
 
 
 class TestCartRuleLimits(StoreCartTestCase):

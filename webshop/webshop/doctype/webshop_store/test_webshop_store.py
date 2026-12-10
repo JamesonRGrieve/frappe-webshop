@@ -138,6 +138,37 @@ class TestWebshopStore(FrappeTestCase):
 		finally:
 			frappe.local.request = None
 
+	def test_request_store_lookups(self):
+		from unittest.mock import patch
+
+		from werkzeug.test import EnvironBuilder
+		from werkzeug.wrappers import Request
+
+		from webshop.webshop.store import get_request_store_any
+
+		def resolving_to(store):
+			return (
+				patch("frappe.get_hooks", return_value=["resolver"]),
+				patch("frappe.get_attr", return_value=lambda: store),
+			)
+
+		frappe.local.request = Request(EnvironBuilder(base_url="http://shop.test/").get_environ())
+		try:
+			hooks, attr = resolving_to(HUB)
+			with hooks, attr:
+				self.assertEqual((get_current_store(), get_request_store_any()), (HUB, HUB))
+			self.store.db_set("enabled", 0)
+			hooks, attr = resolving_to(HUB)
+			with hooks, attr:
+				# A disabled store serves nothing, but its host still finds it (a not-yet-launched store's intro).
+				self.assertEqual((get_current_store(), get_request_store_any()), (None, HUB))
+			hooks, attr = resolving_to(None)
+			with hooks, attr:
+				self.assertEqual((get_current_store(), get_request_store_any()), (None, None))
+		finally:
+			frappe.local.request = None
+		self.assertIsNone(get_request_store_any())
+
 	def test_is_multi_store(self):
 		self.assertTrue(is_multi_store())
 		frappe.db.set_value("Webshop Store", HUB, "enabled", 0)

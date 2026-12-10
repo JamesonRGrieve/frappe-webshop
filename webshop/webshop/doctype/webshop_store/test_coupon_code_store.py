@@ -16,6 +16,7 @@ from webshop.patches.scope_coupon_codes_to_stores import execute as run_coupon_p
 # Imported before any test patches the resolver: Frappe imports doc_event modules lazily, and this one binds
 # get_current_store by name, so a first import inside patch(STORE_RESOLVERS[0]) would keep the mock for good and
 # leak a store into every later test (upstream's cart tests then fail with "not sold in this store").
+from webshop.webshop.crud_events.coupon_code import validate_store_unique
 from webshop.webshop.crud_events.quotation import validate_shopping_cart_items
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
 from webshop.webshop.doctype.website_item.website_item import make_website_item
@@ -150,6 +151,10 @@ class TestCouponCodeStore(StoreCartTestCase):
 		coupon = make_coupon("_TSAVE10", STORE_A)
 		coupon.description = "changed"
 		coupon.save()
+
+	def test_code_less_coupon_is_not_checked(self):
+		# A document without a code has nothing to clash with.
+		self.assertIsNone(validate_store_unique.execute(frappe._dict(coupon_code="", name="_TBLANK")))
 
 	def test_coupon_name_stays_unique(self):
 		make_coupon("_TSAVE10", STORE_A, name="_TSAVE10 shared name")

@@ -10,6 +10,7 @@ from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_orde
 from frappe.tests.utils import FrappeTestCase
 
 from webshop.webshop.discounts.coupon_limits import USE_DOCTYPES
+from webshop.webshop.discounts.shipping import charge_without, discount_off, discounted_charge, ships_to
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	CART_USER,
 	STORE_A,
@@ -235,6 +236,53 @@ class TestShippingDiscounts(FrappeTestCase):
 				}
 			).insert()
 			self.assertEqual(shipping_charge(doc), 0, doctype)
+
+
+class NoItems:
+	"""A shipping discount's items that include none of the document's lines."""
+
+	def includes(self, item_code):
+		return False
+
+
+class TestShippingDiscountEdges(FrappeTestCase):
+	"""The branches no Sales Order reaches through ERPNext's pricing: a buying rule or no charge, a discount kind
+	set outside validation, a document with no shipping address, and the charge for the other lines by net total,
+	by net weight and in another currency."""
+
+	def test_buying_rule_or_no_charge_kept(self):
+		self.assertEqual(discounted_charge(frappe._dict(shipping_rule_type="Buying"), frappe._dict(), 50), 50)
+		self.assertEqual(discounted_charge(frappe._dict(shipping_rule_type="Selling"), frappe._dict(), 0), 0)
+
+	def test_unknown_discount_kind_gives_nothing(self):
+		rule = frappe._dict(shipping_discount="Something else", shipping_discount_value=10)
+		self.assertEqual(discount_off(rule, frappe._dict(name=FLAT), frappe._dict(), 50.0), 0.0)
+
+	def test_no_shipping_address_ships_nowhere(self):
+		doc = frappe._dict(get_shipping_address=lambda: None)
+		self.assertFalse(ships_to([frappe._dict(country="Canada", state="")], doc))
+
+	def test_charge_without_by_net_total_and_weight(self):
+		lines = [
+			frappe._dict(item_code="A", base_net_amount=30, total_weight=2),
+			frappe._dict(item_code="B", base_net_amount=20, total_weight=3),
+		]
+		doc = frappe._dict(items=lines, currency="INR", company_currency="INR")
+		by_total = frappe._dict(
+			calculate_based_on="Net Total", get_shipping_amount_from_rules=lambda value: value
+		)
+		by_weight = frappe._dict(
+			calculate_based_on="Net Weight", get_shipping_amount_from_rules=lambda value: value
+		)
+		self.assertEqual(charge_without(by_total, doc, NoItems()), 50)
+		self.assertEqual(charge_without(by_weight, doc, NoItems()), 5)
+
+	def test_charge_without_in_the_documents_currency(self):
+		doc = frappe._dict(
+			items=[frappe._dict(item_code="A")], currency="USD", company_currency="INR", conversion_rate=3
+		)
+		fixed = frappe._dict(calculate_based_on="Fixed", shipping_amount=100)
+		self.assertEqual(charge_without(fixed, doc, NoItems()), 33.33)
 
 
 class TestCartShippingDiscount(StoreCartTestCase):
