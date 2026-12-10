@@ -284,6 +284,7 @@ class TestRuleAllotment(FrappeTestCase):
 		self.assertEqual(round_down(8.3333, 2), 8.33)
 		self.assertEqual(round_down(4.999999999999, 2), 5.0)
 		self.assertEqual(spread(30, [200, 100]), [20, 10])
+		self.assertEqual(spread(30, [0, 0]), [0.0, 0.0])
 		self.assertEqual(spread(500, [200, 100]), [200, 100])
 		self.assertEqual(capped([20, 10], 15), [10, 5])
 		self.assertEqual(capped([20, 10], 0), [20, 10])
@@ -363,7 +364,11 @@ class TestRuleEnforcement(FrappeTestCase):
 
 	def test_remove_reapplies_the_other_rules(self):
 		taken, kept = make_rule(title="_Test Rule Limits Taken"), make_rule(title="_Test Rule Limits Kept")
-		both = frappe.as_json([taken.name, kept.name])
+		# A product rule left on the line gives no price discount, so it is kept but not reapplied.
+		product = make_rule(
+			title="_Test Rule Limits Product", price_or_product_discount="Product", same_item=1, free_qty=1
+		)
+		both = frappe.as_json([taken.name, kept.name, product.name])
 		paid = frappe._dict(
 			item_code=ITEM,
 			qty=1,
@@ -379,7 +384,13 @@ class TestRuleEnforcement(FrappeTestCase):
 		doc = LinesDoc(currency="INR", items=[paid, free])
 		remove(taken, [paid, free], doc)
 		self.assertEqual(doc["items"], [paid])
-		self.assertEqual((paid.discount_percentage, paid.pricing_rules), (10, frappe.as_json([kept.name])))
+		self.assertEqual(
+			(paid.discount_percentage, paid.pricing_rules), (10, frappe.as_json([kept.name, product.name]))
+		)
+
+	def test_order_without_a_limited_quantity_is_cleared(self):
+		rule = make_rule(discounted_qty_order=CHEAPEST_FIRST)
+		self.assertIsNone(rule.discounted_qty_order)
 
 
 class TestCartRuleLimits(StoreCartTestCase):

@@ -146,10 +146,21 @@ class TestWebshopStore(FrappeTestCase):
 
 		from webshop.webshop.store import get_request_store_any
 
+		get_hooks, get_attr = frappe.get_hooks, frappe.get_attr
+
 		def resolving_to(store):
+			# Only the resolver hook is faked: Frappe's own queries read other hooks (filters_config) meanwhile.
 			return (
-				patch("frappe.get_hooks", return_value=["resolver"]),
-				patch("frappe.get_attr", return_value=lambda: store),
+				patch(
+					"frappe.get_hooks",
+					side_effect=lambda hook=None, *args, **kwargs: (
+						["resolver"] if hook == "webshop_store_resolver" else get_hooks(hook, *args, **kwargs)
+					),
+				),
+				patch(
+					"frappe.get_attr",
+					side_effect=lambda path: (lambda: store) if path == "resolver" else get_attr(path),
+				),
 			)
 
 		frappe.local.request = Request(EnvironBuilder(base_url="http://shop.test/").get_environ())
