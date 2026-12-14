@@ -28,6 +28,8 @@ jinja = {
 		"webshop.webshop.shipment_tracking.tracking.webshop_shipments",
 		# fork (returns): an order's return requests, for the order page
 		"webshop.webshop.returns.returns.webshop_returns",
+		# fork (product options): a product's options, for the product page
+		"webshop.webshop.product_options.options.webshop_product_options",
 	]
 }
 
@@ -71,6 +73,8 @@ doc_events = {
 	"Quotation": {
 		"validate": [
 			"webshop.webshop.crud_events.quotation.validate_shopping_cart_items.execute",
+			# fork (product options): required options in the cart; options kept in the price
+			"webshop.webshop.product_options.options.validate",
 			# fork (discount limits): coupon eligibility and per-customer limits
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			# fork (rule limits): rule eligibility and discount limits
@@ -80,20 +84,28 @@ doc_events = {
 			# fork (pre-orders): cart lines of items selling as pre-orders are flagged
 			"webshop.webshop.preorders.preorder.flag_preorder_lines",
 		],
+		# fork (product options): the line's options priced before ERPNext prices it
+		"before_validate": ["webshop.webshop.product_options.options.before_validate"],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits; fork (rule limits): rule eligibility
 	# and discount limits
 	"Sales Order": {
 		"validate": [
+			"webshop.webshop.product_options.options.validate",  # fork (product options)
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
 		],
+		# fork (product options): the line's options priced before ERPNext prices it
+		"before_validate": ["webshop.webshop.product_options.options.before_validate"],
 	},
 	"Sales Invoice": {
 		"validate": [
+			"webshop.webshop.product_options.options.validate",  # fork (product options)
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
 		],
+		# fork (product options): the line's options priced before ERPNext prices it
+		"before_validate": ["webshop.webshop.product_options.options.before_validate"],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits on POS sales too (issue #3)
 	"POS Invoice": {

@@ -1,0 +1,36 @@
+{# fork (product options, issue #9): the product's options, posted with add-to-cart by product_options.js #}
+{% set product_options = webshop_product_options(item_code) %}
+{% if product_options %}
+<form id="webshop-product-options" class="mt-4" data-item-code="{{ item_code }}" novalidate>
+	{% for option in product_options %}
+	<div class="form-group" data-option="{{ option.name }}" data-option-type="{{ option.type }}">
+		<label for="webshop-option-{{ loop.index }}">
+			{{ option.label }}{% if option.required %} *{% endif %}
+			{% if option.type != "Select" and option.price_modifier %}
+			<span class="text-muted">
+				(+{% if option.price_type == "Percentage" %}{{ option.price_modifier }}%{% else %}{{ frappe.format(option.price_modifier, {"fieldtype": "Currency"}) }}{% endif %})
+			</span>
+			{% endif %}
+		</label>
+		{% if option.type == "Select" %}
+		<select id="webshop-option-{{ loop.index }}" class="form-control" {% if option.required %}required{% endif %}>
+			<option value="">{{ _("Choose…") }}</option>
+			{% for choice in option["values"] %}
+			<option value="{{ choice.value }}">
+				{{ choice.value }}{% if choice.price_modifier %} (+{% if option.price_type == "Percentage" %}{{ choice.price_modifier }}%{% else %}{{ frappe.format(choice.price_modifier, {"fieldtype": "Currency"}) }}{% endif %}){% endif %}
+			</option>
+			{% endfor %}
+		</select>
+		{% elif option.type == "Date" %}
+		<input id="webshop-option-{{ loop.index }}" type="date" class="form-control" {% if option.required %}required{% endif %}>
+		{% elif option.type == "File" %}
+		<input id="webshop-option-{{ loop.index }}" type="file" class="form-control" accept="{{ option.accept }}" {% if option.required %}required{% endif %}>
+		{% else %}
+		<input id="webshop-option-{{ loop.index }}" type="text" class="form-control" maxlength="500" {% if option.required %}required{% endif %}>
+		{% endif %}
+		{% if option.description %}<small class="form-text text-muted">{{ option.description }}</small>{% endif %}
+	</div>
+	{% endfor %}
+	<div class="webshop-options-error text-danger small"></div>
+</form>
+{% endif %}

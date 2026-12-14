@@ -1,0 +1,38 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "value",
+  "price_modifier"
+ ],
+ "fields": [
+  {
+   "fieldname": "value",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Choice",
+   "reqd": 1
+  },
+  {
+   "description": "Added to the unit price when chosen: an amount, or a percentage (the option's Price Type).",
+   "fieldname": "price_modifier",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Price Modifier"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Webshop",
+ "name": "Webshop Product Option Value",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

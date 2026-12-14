@@ -1,0 +1,154 @@
+{
+ "actions": [],
+ "autoname": "field:option_name",
+ "creation": "2026-12-14 12:00:00.000000",
+ "description": "A choice a customer makes on a product that isn't a variant (an engraving text, a colour, a date, an uploaded file), with its price. Listed on Website Items (Product Options); chosen on the product page and carried onto the Quotation, Sales Order and Sales Invoice line with its price.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "option_name",
+  "label",
+  "option_type",
+  "required",
+  "column_break_type",
+  "price_type",
+  "price_modifier",
+  "values_section",
+  "values",
+  "file_section",
+  "max_file_size_mb",
+  "allowed_file_types",
+  "description_section",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "option_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Option Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "What the customer sees. Empty: the option name.",
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Label"
+  },
+  {
+   "default": "Select",
+   "fieldname": "option_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Type",
+   "options": "Select\nText\nDate\nFile",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "required",
+   "fieldtype": "Check",
+   "label": "Required"
+  },
+  {
+   "fieldname": "column_break_type",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Flat",
+   "description": "Flat: an amount added to the unit price. Percentage: of the unit price before options.",
+   "fieldname": "price_type",
+   "fieldtype": "Select",
+   "label": "Price Type",
+   "options": "Flat\nPercentage",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.option_type != 'Select'",
+   "description": "Added when the customer fills it in. A choice's own price is on its value.",
+   "fieldname": "price_modifier",
+   "fieldtype": "Float",
+   "label": "Price Modifier"
+  },
+  {
+   "depends_on": "eval:doc.option_type == 'Select'",
+   "fieldname": "values_section",
+   "fieldtype": "Section Break",
+   "label": "Choices"
+  },
+  {
+   "fieldname": "values",
+   "fieldtype": "Table",
+   "label": "Choices",
+   "options": "Webshop Product Option Value"
+  },
+  {
+   "depends_on": "eval:doc.option_type == 'File'",
+   "fieldname": "file_section",
+   "fieldtype": "Section Break",
+   "label": "File"
+  },
+  {
+   "default": "5",
+   "fieldname": "max_file_size_mb",
+   "fieldtype": "Float",
+   "label": "Max File Size (MB)",
+   "non_negative": 1
+  },
+  {
+   "default": "pdf\npng\njpg\njpeg",
+   "description": "File extensions allowed, one per line.",
+   "fieldname": "allowed_file_types",
+   "fieldtype": "Small Text",
+   "label": "Allowed File Types"
+  },
+  {
+   "fieldname": "description_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "description": "Help shown under the option.",
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Webshop",
+ "name": "Webshop Product Option",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Website Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -155,6 +155,20 @@ stores per site**.
   names are recorded on the request. An order invoiced with `update_stock` and no Delivery Note can't be restocked
   this way (refused, nothing to return).
 
+- **Product options** (`webshop/webshop/product_options/`, issue #9; patch `add_product_options`; doctypes `Webshop
+  Product Option` (Select | Text | Date | File, flat or percentage price), `Webshop Product Option Value` (a choice and
+  its price), `Website Item Product Option` (Website Item `product_options`, Table MultiSelect; a variant without its
+  own Website Item takes its template's)). The product page (`templates/includes/product_options.html`, included in
+  `item_add_to_cart.html`; Jinja `webshop_product_options`) shows them; `public/js/product_options.js` catches
+  add-to-cart before upstream's handler, uploads files as private and posts `options.add_to_cart_with_options` (checks:
+  a listed choice, a date, text ≤ 500, a File the logged-in customer uploaded as private, within the option's size and
+  types; the file is attached to the cart). One configuration per item in the cart (upstream's cart is one line per
+  item). Selling lines (Quotation, Sales Order, Sales Invoice Item) keep `webshop_options` (JSON with each choice's
+  price), `webshop_options_rate` (per unit) and `webshop_options_base_rate` (price list rate before options):
+  `before_validate` adds the options to the Price List Rate once (and lists them in the description), `validate` puts
+  them back if a fixed-rate pricing rule replaced it; a cart line of an item with a required option needs it. A line
+  with options is priced from its price list rate (a typed rate is recalculated).
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |
