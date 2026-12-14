@@ -21,7 +21,6 @@ webshop cart's, and every Quotation, Sales Order and Sales Invoice."""
 import frappe
 from frappe.utils import flt
 from frappe.utils.nestedset import get_descendants_of
-
 from webshop.webshop.discounts.applied import item_rule_names, transaction_rules, with_its_code
 from webshop.webshop.discounts.fields import AMOUNT, FREE_SHIPPING, PERCENTAGE
 

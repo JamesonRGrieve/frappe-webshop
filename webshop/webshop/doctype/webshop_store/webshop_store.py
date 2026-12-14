@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import frappe
 from frappe.model.document import Document
-
 from webshop.webshop.store import overlay_store
 
 

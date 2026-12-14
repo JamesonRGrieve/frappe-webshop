@@ -4,7 +4,6 @@ with the feature that reads it."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
-
 from webshop.tests import schema
 
 

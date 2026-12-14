@@ -95,6 +95,26 @@ class Parsers(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as folder, self.assertRaises(ratchet.ToolFailed):
 			ratchet.junit_tests(Path(folder))
 
+	def test_junit_counts_every_document_in_one_report(self) -> None:
+		# bench run-tests writes one document per test category into the one file (Helcim run 193).
+		document = (
+			'<?xml version="1.0" encoding="UTF-8"?>\n<testsuites><testsuite>{}</testsuite></testsuites>\n'
+		)
+		with tempfile.TemporaryDirectory() as folder:
+			directory = Path(folder)
+			(directory / "junit-site.xml").write_text(
+				document.format("<testcase/>" * 2)
+				+ document.format("<testcase/>")
+				+ document.format("<testcase/>" * 3)
+			)
+			self.assertEqual(ratchet.junit_tests(directory), 6)
+
+	def test_junit_refuses_a_report_that_is_not_xml(self) -> None:
+		with tempfile.TemporaryDirectory() as folder, self.assertRaises(ratchet.ToolFailed):
+			directory = Path(folder)
+			(directory / "junit-site.xml").write_text("<testsuite><testcase/>")
+			ratchet.junit_tests(directory)
+
 
 class Scans(unittest.TestCase):
 	def test_suppressions_todos_and_dry_todos(self) -> None:
@@ -270,6 +290,53 @@ class ForkMode(unittest.TestCase):
 			self.assertEqual(ratchet.read_fork(lines).lines, {"ours.py": None, "up.py": frozenset({2})})
 			counts = json.loads(scanned.read_text())
 			self.assertEqual((counts["suppressions"], counts["todo_unlinked"]), (1, 1))
+
+	def test_coverage_misses_count_only_on_fork_lines(self) -> None:
+		report: dict[str, object] = {
+			"files": {
+				"../apps/app/app/new.py": {"missing_lines": [7], "missing_branches": []},
+				"/b/apps/app/app/old.py": {
+					"missing_lines": [5, 7],
+					"missing_branches": [[11, 14], [3, 4], [-1]],
+				},
+				"../apps/app/app/upstream.py": {"missing_lines": [1], "missing_branches": [[1, 2]]},
+				"../apps/other/app/new.py": {"missing_lines": [1]},
+			}
+		}
+		missed = ratchet.missed_fork_lines(report, Path("/b/sites"), Path("/b/apps/app"), fork())
+		self.assertEqual(missed, ["app/new.py:7", "app/old.py:5", "app/old.py:11"])
+		with tempfile.TemporaryDirectory() as folder:
+			path, lines = Path(folder) / "coverage.json", Path(folder) / "lines.json"
+			path.write_text(json.dumps(report))
+			lines.write_text(json.dumps({"root": "/r", "lines": {"app/new.py": None}}))
+			with redirect_stdout(io.StringIO()) as output:
+				self.assertEqual(
+					ratchet.main(["forkcoverage", str(path), "/b/sites", "/b/apps/app", str(lines)]), 1
+				)
+			self.assertIn("UNCOVERED app/new.py:7", output.getvalue())
+			path.write_text(json.dumps({"files": {}}))
+			with redirect_stdout(io.StringIO()):
+				self.assertEqual(
+					ratchet.main(["forkcoverage", str(path), "/b/sites", "/b/apps/app", str(lines)]), 0
+				)
+		with self.assertRaises(ratchet.ToolFailed):
+			ratchet.missed_fork_lines({"files": []}, Path("/b/sites"), Path("/b/apps/app"), fork())
+
+	def test_failures_lists_failed_and_errored_cases_across_documents(self) -> None:
+		document = '<?xml version="1.0"?>\n<testsuites><testsuite>{}</testsuite></testsuites>\n'
+		passed = '<testcase classname="m.A" name="test_ok"/>'
+		failed = '<testcase classname="m.A" name="test_bad"><failure/></testcase>'
+		errored = '<testcase classname="n.B" name="test_err"><error/></testcase>'
+		text = document.format(passed + failed) + document.format(errored)
+		self.assertEqual(ratchet.junit_failures(text), ["m.A.test_bad", "n.B.test_err"])
+		with self.assertRaises(ratchet.ToolFailed):
+			ratchet.junit_failures("<testsuite>")
+		with tempfile.TemporaryDirectory() as folder:
+			path = Path(folder) / "junit.xml"
+			path.write_text(text)
+			with redirect_stdout(io.StringIO()) as output:
+				self.assertEqual(ratchet.main(["failures", str(path)]), 0)
+			self.assertEqual(output.getvalue(), "m.A.test_bad\nn.B.test_err\n")
 
 	def test_measure_dir_without_fork_lines_is_measured_whole(self) -> None:
 		with tempfile.TemporaryDirectory() as folder:

@@ -34,7 +34,6 @@ from erpnext.accounts.doctype.pricing_rule.utils import get_applied_pricing_rule
 from frappe import _
 from frappe.utils import cint, flt
 from frappe.utils.nestedset import get_ancestors_of
-
 from webshop.webshop.discounts.applied import item_rule_names, transaction_rules, with_its_code
 from webshop.webshop.discounts.coupon_limits import (
 	CouponNotEligibleError,

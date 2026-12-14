@@ -8,7 +8,6 @@ from unittest.mock import patch
 import frappe
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
-
 from webshop.webshop.discounts.coupon_limits import USE_DOCTYPES
 from webshop.webshop.discounts.shipping import charge_without, discount_off, discounted_charge, ships_to
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (

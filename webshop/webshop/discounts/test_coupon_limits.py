@@ -8,7 +8,6 @@ from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import create_sal
 from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
-
 from webshop.patches.add_discount_limits import execute as run_discount_limits_patch
 from webshop.webshop.crud_events.sales_document import enforce_coupon_limits
 from webshop.webshop.discounts.coupon_limits import (

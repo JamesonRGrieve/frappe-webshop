@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-
 from webshop.patches.scope_coupon_codes_to_stores import execute as run_coupon_patch
 
 # Imported before any test patches the resolver: Frappe imports doc_event modules lazily, and this one binds

@@ -134,15 +134,16 @@ discount limits: `webshop.webshop.discounts.test_coupon_limits`, `...discounts.t
 `...discounts.test_rule_limits`.
 Host → store end-to-end tests live in frappe-public-site-router.
 
-**The gate** is `tools/ci.sh`, the ratchet reference (frappe-new-home-warranty 1ef449b, card 207) with the fork knobs
-of frappe-crm f6c511f, run on every push by `.forgejo/workflows/ci.yml` (Forgejo Actions; push `gate/<full sha>`).
-Every site test runs, upstream's whole suite included, as the no-regression check; then install, migrate twice and
-uninstall. Its fork knobs: `LINT_PATHS` and `COVERAGE_INCLUDE` list the files the fork added (100% line and branch on
-the non-test ones), `KNOWN_UPSTREAM_FAILURES` is empty (an entry needs evidence from upstream's own base on the same
-image), `FRONTEND_DIR` is off, and `FORK_BASE` (the merge-base with upstream/version-16, card 240) makes the ratchets
-(`tools/ratchet.py`, `.ratchet-baseline.json`) measure only the fork's own lines: every line of a file the fork added,
-the changed lines of an upstream file (operator, 2026-12-14: "only diffed code gets checked"). `FORK_BASE` moves only
-in the commit that merges upstream. A new fork module goes into both lists in the commit that adds it, and each fork
+**The gate** is `tools/ci.sh`, the released ratchet reference (frappe-new-home-warranty bacfe46, card 207; its tools,
+the shared frappe/erpnext stubs in `tools/types/python` and the workflow copied verbatim), with only the knobs set,
+run on every push by `.forgejo/workflows/ci.yml` (Forgejo Actions; push `gate/<full sha>`). Every site test runs,
+upstream's whole suite included, as the no-regression check; then install, migrate twice and uninstall. Its soft-fork
+knobs: `LINT_PATHS` lists the files the fork added, `KNOWN_UPSTREAM_FAILURES` is empty (an entry needs evidence from
+upstream's own base on the same image), `FRONTEND_DIR` is off, and `UPSTREAM_BASE` (the merge-base with
+upstream/version-16, card 240) makes the ratchets (`tools/ratchet.py`, `.ratchet-baseline.json`) and the 100% coverage
+floor measure only the fork's own lines: every line of a file the fork added, the changed lines of an upstream file
+(operator, 2026-12-14: "only diffed code gets checked"). `UPSTREAM_BASE` moves only in the commit that merges
+upstream. A new fork module goes into `LINT_PATHS` in the commit that adds it, and each fork
 doctype carries its generated field block with a schema test (`webshop/tests/schema.py`). Each fork patch is imported by its dotted module name in a test
 (`from webshop.patches.<patch> import execute`), or the gate fails `PATCH_UNTESTED`.
 Tests that patch the store resolver patch both names in `STORE_RESOLVERS` (`test_coupon_code_store`), and that

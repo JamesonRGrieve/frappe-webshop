@@ -10,7 +10,6 @@ import frappe
 from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
-
 from webshop.patches.add_automatic_rule_limits import execute as run_automatic_rule_limits_patch
 from webshop.patches.add_promotional_scheme_limits import execute as run_promotional_scheme_limits_patch
 from webshop.patches.add_rule_limits import execute as run_rule_limits_patch

@@ -13,6 +13,8 @@ once, in the tier that measured it. A metric at its best value (0, or 100%) is l
     ratchet.py scan <root> <out file> [<fork lines>]                    the source-scan metrics, from tracked files
     ratchet.py forklines <root> <base> <out file>                       a fork's own lines: its diff against base
     ratchet.py files <fork lines> <suffix> <all|added>                  the fork's files with that suffix, one a line
+    ratchet.py forkcoverage <coverage json> <cwd> <app dir> <fork lines> fail on a fork line coverage missed
+    ratchet.py failures <junit file>                                    the failing tests, <classname>.<name> a line
 
 The measure dir holds each tool's raw output, under the names in METRICS; this script parses it, so the parsing is
 unit-tested (tools/test_ratchet.py) and every tool's own exit status is checked against what it reported.
@@ -27,6 +29,7 @@ the scans read only those lines and only the doctypes the fork added. Upstream's
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -225,8 +228,41 @@ def fork_files(fork: Fork, suffix: str, which: Literal["all", "added"]) -> list[
 	return [path for path in paths if path.endswith(suffix)]
 
 
+def missed_fork_lines(report: dict[str, object], cwd: Path, app_dir: Path, fork: Fork) -> list[str]:
+	"""`coverage json`'s missed lines and branches on the fork's own lines, as path:line. A report path is relative to
+	the directory coverage ran in (or absolute) and is matched to the fork's repo-relative paths through the bench's
+	copy of the app. A branch counts when the line it leaves is a fork line."""
+	files = _field("coverage", report, "files")
+	if not is_object(files):
+		raise ToolFailed("coverage: files is not an object")
+	app = os.path.normpath(app_dir)
+	missed: list[str] = []
+	for name, measured in files.items():
+		path = os.path.normpath(name if os.path.isabs(name) else os.path.join(cwd, name))
+		if not path.startswith(app + os.sep) or not is_object(measured):
+			continue
+		relative = path[len(app) + 1 :]
+		lines = measured.get("missing_lines", [])
+		branches = measured.get("missing_branches", [])
+		numbers = {line for line in lines if isinstance(line, int)} if is_array(lines) else set[int]()
+		for branch in branches if is_array(branches) else list[object]():
+			start = branch[0] if is_array(branch) and branch else None
+			if isinstance(start, int):
+				numbers.add(start)
+		missed += [f"{relative}:{line}" for line in sorted(numbers) if fork.owns(relative, line)]
+	return missed
+
+
+def fork_coverage(report: Path, cwd: Path, app_dir: Path, fork: Fork) -> int:
+	missed = missed_fork_lines(_json("coverage", report.read_text(encoding="utf-8")), cwd, app_dir, fork)
+	for place in missed:
+		print(f"UNCOVERED {place}")
+	print(f"fork coverage: {len(missed)} fork lines or branches missed")
+	return 1 if missed else 0
+
+
 def module_name(path: str) -> str:
-	"""webshop/webshop/store.py → webshop.webshop.store; a package's __init__.py → the package."""
+	"""app/app/store.py → app.app.store; a package's __init__.py → the package."""
 	return ".".join(Path(path).with_suffix("").parts).removesuffix(".__init__")
 
 
@@ -344,12 +380,43 @@ def biome_findings(run: ToolRun, fork: Fork | None = None) -> int:
 	return len(owned_findings(lines, BIOME_AT, fork))
 
 
+XML_DECLARATION = re.compile(r"<\?xml[^>]*\?>")
+
+
+def junit_testcases(text: str) -> int:
+	"""The <testcase>s in one report file. `bench run-tests --junit-xml-output` writes one XML document per test
+	category (IntegrationTestCase, FrappeTestCase, ERPNextTestSuite, ...) into the same file, so the documents are
+	parsed together: their declarations dropped and the rest wrapped in one root."""
+	root = ElementTree.fromstring(f"<reports>{XML_DECLARATION.sub('', text)}</reports>")
+	return sum(1 for _ in root.iter("testcase"))
+
+
+def junit_failures(text: str) -> list[str]:
+	"""The failed or errored testcases of one report file (every document in it), as <classname>.<name>."""
+	try:
+		root = ElementTree.fromstring(f"<reports>{XML_DECLARATION.sub('', text)}</reports>")
+	except ElementTree.ParseError as error:
+		raise ToolFailed(f"failures: not JUnit XML ({error})") from error
+	return [
+		f"{case.get('classname')}.{case.get('name')}"
+		for case in root.iter("testcase")
+		if case.find("failure") is not None or case.find("error") is not None
+	]
+
+
 def junit_tests(directory: Path) -> int:
-	"""Every <testcase> across the run's JUnit reports (junit-*.xml in the measure dir)."""
+	"""Every <testcase> across the run's JUnit reports (junit-*.xml in the measure dir). The whole suite, in fork
+	mode too: upstream's tests run and count in full."""
 	reports = sorted(directory.glob("junit-*.xml"))
 	if not reports:
 		raise ToolFailed(f"tests: no junit-*.xml in {directory}")
-	return sum(sum(1 for _ in ElementTree.parse(report).iter("testcase")) for report in reports)
+	total = 0
+	for report in reports:
+		try:
+			total += junit_testcases(report.read_text(encoding="utf-8", errors="replace"))
+		except ElementTree.ParseError as error:
+			raise ToolFailed(f"tests: {report.name} is not JUnit XML ({error})") from error
+	return total
 
 
 def scanned(directory: Path, key: str) -> int:
@@ -633,6 +700,12 @@ def main(argv: list[str]) -> int:
 			case ["files", lines, suffix, ("all" | "added") as which]:
 				for path in fork_files(read_fork(Path(lines)), suffix, which):
 					print(path)
+				return 0
+			case ["forkcoverage", report, cwd, app_dir, lines]:
+				return fork_coverage(Path(report), Path(cwd), Path(app_dir), read_fork(Path(lines)))
+			case ["failures", report]:
+				for test in junit_failures(Path(report).read_text(encoding="utf-8", errors="replace")):
+					print(test)
 				return 0
 			case _:
 				print(__doc__)

@@ -3,7 +3,6 @@
 document's Pricing Rules give (``webshop.webshop.discounts.shipping``)."""
 
 from erpnext.accounts.doctype.shipping_rule.shipping_rule import ShippingRule
-
 from webshop.webshop.discounts.shipping import discounted_charge
 
 

@@ -7,7 +7,6 @@ applies in every store, so it clashes with the same code on any store."""
 
 import frappe
 from frappe import _
-
 from webshop.webshop.store import coupon_store_filters
 
 

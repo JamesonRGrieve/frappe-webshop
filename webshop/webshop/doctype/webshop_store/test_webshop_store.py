@@ -7,7 +7,6 @@ the app that implements the webshop_store_resolver hook."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-
 from webshop.patches.add_webshop_store_to_orders import execute as run_order_store_patch
 from webshop.tests import schema
 from webshop.webshop.doctype.webshop_settings.webshop_settings import get_shopping_cart_settings
