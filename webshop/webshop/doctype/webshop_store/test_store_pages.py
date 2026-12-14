@@ -102,7 +102,8 @@ class TestStorePages(FrappeTestCase):
 		):
 			cart.place_order()
 		self.assertEqual(
-			(quotation.company, quotation.webshop_store, quotation.terms), ("_Test Company", STORE, "Ship it in")
+			(quotation.company, quotation.webshop_store, quotation.terms),
+			("_Test Company", STORE, "Ship it in"),
 		)
 
 	def test_price_list_currency_change_revalidates_its_stores(self):
@@ -128,9 +129,10 @@ class TestStorePages(FrappeTestCase):
 		self.assertEqual(context.no_cache, 1)
 
 	def web_item(self):
-		name = frappe.db.get_value("Website Item", {"item_code": ITEM}) or make_website_item(
-			frappe.get_cached_doc("Item", ITEM)
-		)[0]
+		name = (
+			frappe.db.get_value("Website Item", {"item_code": ITEM})
+			or make_website_item(frappe.get_cached_doc("Item", ITEM))[0]
+		)
 		return frappe.get_doc("Website Item", name)
 
 	def test_product_page_is_not_cached_across_stores(self):
