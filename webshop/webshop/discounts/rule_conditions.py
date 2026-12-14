@@ -31,11 +31,23 @@ from webshop.webshop.discounts.coupon_limits import (
 	source_orders,
 )
 from webshop.webshop.discounts.fields import WEEKDAYS
-from webshop.webshop.discounts.rule_limits import PRICE, cap_transaction_discount, forget, gave, remove, round_down
+from webshop.webshop.discounts.rule_limits import (
+	PRICE,
+	cap_transaction_discount,
+	forget,
+	gave,
+	remove,
+	round_down,
+)
 from webshop.webshop.discounts.shipping import ShippingItems, ships_to
 
 CONDITION_FIELDS = ("shared_use_limit", "exclusive_discount", "stop_further_rules")
-CONDITION_TABLES = ("excluded_items", "discount_schedule", "required_shipping_rules", "required_shipping_zones")
+CONDITION_TABLES = (
+	"excluded_items",
+	"discount_schedule",
+	"required_shipping_rules",
+	"required_shipping_zones",
+)
 
 
 def has_conditions(rule):

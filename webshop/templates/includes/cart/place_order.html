@@ -1,6 +1,13 @@
 <div class="card h-100">
 	<div class="card-body p-0">
 		{% if cart_settings.enable_checkout %}
+			{# fork (abandoned carts): CASL opt-in, never ticked for the customer #}
+			{% if offers_available %}
+			<label class="d-flex align-items-center px-3 pt-3 mb-2">
+				<input type="checkbox" id="webshop-offers-opt-in" class="mr-2">
+				<span>{{ _("Email me offers") }}</span>
+			</label>
+			{% endif %}
 			<button class="btn btn-primary btn-place-order font-md w-100" type="button">
 				{{ _("Place Order") }}
 			</button>

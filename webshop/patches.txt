@@ -15,3 +15,4 @@ webshop.patches.cap_discounted_qty_on_every_rule
 webshop.patches.add_discount_conditions
 webshop.patches.add_catalog_mode
 webshop.patches.add_preorders
+webshop.patches.add_abandoned_carts

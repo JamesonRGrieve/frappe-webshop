@@ -130,6 +130,20 @@ stores per site**.
   an automatic one is taken off. Not enforced (stays held in the importer): "excluded sale items", groups beside a
   rule's items, and conditions the source gives only as its own text.
 
+- **Abandoned carts** (`webshop/webshop/abandoned_carts/`, issue #16; patch `add_abandoned_carts`): commercial email
+  under CASL. Webshop Store (and, for carts of no store, Webshop Settings as custom fields) `offers_email_group` (the
+  store's marketing list, an Email Group), `abandoned_cart_reminders` (off by default), `abandoned_cart_hours` (24),
+  `abandoned_cart_link_days` (7). Consent (`consent.py`): an address joins the list only when its logged-in owner
+  ticks the unchecked "Email me offers" box (checkout: `templates/includes/cart/place_order.html`; sign-up: injected
+  into Frappe's form by `public/js/offers_opt_in.js`, joined at the account's first logged-in page); the Email Group
+  Member's creation time is the consent record, unticking withdraws, never added automatically. An `Email Unsubscribe`
+  of the list or a global one marks the member unsubscribed (`record_unsubscribe`, after_insert) and is honoured by
+  `is_opted_in` and Frappe's queue. `reminders.send_reminders` (hourly): each open cart with items, untouched for the
+  hours and not older than that plus the link days, of an opted-in address, gets one email (template
+  `templates/emails/abandoned_cart.html`, Frappe's signed unsubscribe for the Email Group) and is marked
+  `Quotation.abandoned_cart_reminded_on`. The link `reminders.restore_cart?token=` (cart|expiry|HMAC with the site's
+  encryption key) makes the cart the logged-in owner's current one (a guest logs in first).
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |

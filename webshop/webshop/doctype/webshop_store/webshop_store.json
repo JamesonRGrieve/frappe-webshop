@@ -29,7 +29,12 @@
   "show_quantity_in_website",
   "show_contact_us_button",
   "listing_section",
-  "listing_intro"
+  "listing_intro",
+  "marketing_section",
+  "offers_email_group",
+  "abandoned_cart_reminders",
+  "abandoned_cart_hours",
+  "abandoned_cart_link_days"
  ],
  "fields": [
   {
@@ -185,10 +190,46 @@
    "fieldtype": "HTML Editor",
    "label": "Listing Intro",
    "ignore_xss_filter": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "marketing_section",
+   "fieldtype": "Section Break",
+   "label": "Marketing Email"
+  },
+  {
+   "description": "The store's marketing list: addresses that ticked \"Email me offers\" at checkout or sign-up. Only they get marketing email, such as cart reminders; each email has an unsubscribe link.",
+   "fieldname": "offers_email_group",
+   "fieldtype": "Link",
+   "label": "Marketing List",
+   "options": "Email Group"
+  },
+  {
+   "default": "0",
+   "description": "Remind a customer on the marketing list, once, of a cart left without ordering, with a link that restores it.",
+   "fieldname": "abandoned_cart_reminders",
+   "fieldtype": "Check",
+   "label": "Abandoned Cart Reminders"
+  },
+  {
+   "default": "24",
+   "depends_on": "abandoned_cart_reminders",
+   "fieldname": "abandoned_cart_hours",
+   "fieldtype": "Int",
+   "label": "Remind After (Hours)",
+   "non_negative": 1
+  },
+  {
+   "default": "7",
+   "depends_on": "abandoned_cart_reminders",
+   "fieldname": "abandoned_cart_link_days",
+   "fieldtype": "Int",
+   "label": "Restore Link Valid (Days)",
+   "non_negative": 1
   }
  ],
  "links": [],
- "modified": "2026-11-01 13:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Webshop",
  "name": "Webshop Store",

@@ -3,9 +3,11 @@
 
 no_cache = 1
 
+from webshop.webshop.abandoned_carts.consent import offers_available
 from webshop.webshop.shopping_cart.cart import get_cart_quotation
 
 
 def get_context(context):
 	context.body_class = "product-page"
 	context.update(get_cart_quotation())
+	context.offers_available = offers_available()  # fork (abandoned carts): the "Email me offers" box

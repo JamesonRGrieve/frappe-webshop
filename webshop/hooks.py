@@ -102,6 +102,10 @@ doc_events = {
 	"Pricing Rule": {
 		"validate": ["webshop.webshop.crud_events.pricing_rule.validate_discount_limits.execute"],
 	},
+	# fork (abandoned carts): an unsubscribe takes the address off the store's marketing list
+	"Email Unsubscribe": {
+		"after_insert": ["webshop.webshop.abandoned_carts.consent.record_unsubscribe"],
+	},
 	"Price List": {
 		"validate": ["webshop.webshop.crud_events.price_list.check_impact_on_cart.execute"],
 	},
@@ -118,6 +122,11 @@ doc_events = {
 			"webshop.webshop.crud_events.coupon_code.validate_eligible_emails.execute",
 		],
 	},
+}
+
+# fork (abandoned carts): reminders of carts left without ordering, to opted-in customers only
+scheduler_events = {
+	"hourly": ["webshop.webshop.abandoned_carts.reminders.send_reminders"],
 }
 
 has_website_permission = {

@@ -13,6 +13,9 @@ class WebshopStore(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		abandoned_cart_hours: DF.Int
+		abandoned_cart_link_days: DF.Int
+		abandoned_cart_reminders: DF.Check
 		allow_items_not_in_stock: DF.Check
 		company: DF.Link
 		default_customer_group: DF.Link
@@ -20,6 +23,7 @@ class WebshopStore(Document):
 		enabled: DF.Check
 		hide_price_for_guest: DF.Check
 		listing_intro: DF.HTMLEditor | None
+		offers_email_group: DF.Link | None
 		order_terms: DF.TextEditor | None
 		payment_gateway_account: DF.Link | None
 		payment_success_url: DF.Literal["", "Orders", "Invoices", "My Account"]

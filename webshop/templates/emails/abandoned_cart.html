@@ -1,0 +1,19 @@
+{# fork (abandoned carts, issue #16): the cart reminder; Frappe adds the unsubscribe link #}
+<p>{{ _("You left these in your cart at {0}:").format(store_name) }}</p>
+<table style="width: 100%; border-collapse: collapse;">
+	{% for item in cart.items %}
+	<tr>
+		<td style="padding: 4px 0;">{{ item.item_name }}</td>
+		<td style="padding: 4px 0; text-align: right;">{{ item.get_formatted("qty") }}</td>
+		<td style="padding: 4px 0; text-align: right;">{{ item.get_formatted("amount") }}</td>
+	</tr>
+	{% endfor %}
+	<tr>
+		<td colspan="2" style="padding: 4px 0;"><strong>{{ _("Total") }}</strong></td>
+		<td style="padding: 4px 0; text-align: right;"><strong>{{ cart.get_formatted("grand_total") }}</strong></td>
+	</tr>
+</table>
+<p><a href="{{ restore_url }}">{{ _("Return to your cart") }}</a></p>
+<p style="color: #8d99a6; font-size: 12px;">
+	{{ _("You get this because you asked for offers by email. Prices and availability may have changed.") }}
+</p>
