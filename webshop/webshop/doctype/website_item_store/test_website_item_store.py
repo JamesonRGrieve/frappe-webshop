@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Fork: Website Item Store's schema check and its place as a child table of Website Item. Its behaviour is tested
+with the feature that reads it."""
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from webshop.tests import schema
+
+
+class TestWebsiteItemStoreSchema(schema.SchemaCase):
+	DOCTYPE = "Website Item Store"
+
+
+class TestWebsiteItemStore(IntegrationTestCase):
+	def test_is_a_child_table_of_its_parent(self) -> None:
+		self.assertTrue(frappe.get_meta("Website Item Store").istable)
+		parents = {(row.parent, row.fieldname) for row in table_fields("Website Item Store")}
+		self.assertIn(("Website Item", "additional_stores"), parents)
+
+
+def table_fields(doctype: str) -> list[frappe._dict]:
+	"""Every Table field, standard or custom, whose rows are `doctype`."""
+	standard = frappe.get_all(
+		"DocField", filters={"fieldtype": "Table", "options": doctype}, fields=["parent", "fieldname"]
+	)
+	custom = frappe.get_all(
+		"Custom Field",
+		filters={"fieldtype": "Table", "options": doctype},
+		fields=["dt as parent", "fieldname"],
+	)
+	return [*standard, *custom]

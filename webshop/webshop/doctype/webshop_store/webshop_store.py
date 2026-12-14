@@ -6,6 +6,34 @@ from webshop.webshop.store import overlay_store
 
 
 class WebshopStore(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		allow_items_not_in_stock: DF.Check
+		company: DF.Link
+		default_customer_group: DF.Link
+		enable_checkout: DF.Check
+		enabled: DF.Check
+		hide_price_for_guest: DF.Check
+		listing_intro: DF.HTMLEditor | None
+		order_terms: DF.TextEditor | None
+		payment_gateway_account: DF.Link | None
+		payment_success_url: DF.Literal["", "Orders", "Invoices", "My Account"]
+		price_list: DF.Link
+		quotation_series: DF.Data
+		save_quotations_as_draft: DF.Check
+		show_contact_us_button: DF.Check
+		show_price: DF.Check
+		show_quantity_in_website: DF.Check
+		show_stock_availability: DF.Check
+		store_name: DF.Data
+	# end: auto-generated types
+
 	def validate(self):
 		# Several stores may sell as one company: orders record their store, so nothing is
 		# looked up by company.

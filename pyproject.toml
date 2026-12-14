@@ -31,6 +31,14 @@ payments = ">=0.0.1,<1.0.0"
 # [deploy.dependencies.apt]
 # packages = []
 
+# fork (ratchets): strict typing, measured only on the fork's own lines (tools/ci.sh FORK_BASE, tools/ratchet.py).
+[tool.basedpyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.14"
+include = ["webshop", "tools"]
+reportMissingTypeStubs = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
 [tool.ruff]
 line-length = 110
 target-version = "py314"
