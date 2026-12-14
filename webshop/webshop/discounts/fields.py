@@ -11,8 +11,8 @@ CHEAPEST_FIRST, DEAREST_FIRST, EACH_LINE = "Cheapest First", "Dearest First", "E
 UNIT_ORDERS = (CHEAPEST_FIRST, DEAREST_FIRST)
 
 PER_CUSTOMER_DESCRIPTION = (
-	"0: no limit. A use is a submitted Sales Order, or a submitted Sales Invoice not made from an order "
-	"with the code; cancelled documents and returns don't count."
+	"0: no limit. A use is a submitted Sales Order, or a submitted Sales or POS Invoice not made from an order "
+	"that used it; cancelled documents and returns don't count."
 )
 
 COUPON_CODE_FIELDS = [
@@ -56,8 +56,10 @@ PRICING_RULE_FIELDS = [
 		"label": "Maximum Use per Customer",
 		"insert_after": "coupon_code_based",
 		"non_negative": 1,
-		"depends_on": "eval:doc.coupon_code_based",
-		"description": "How many times each customer may use any of this rule's coupon codes, together. "
+		# Shown on every rule (issue #2); set empty so the update clears the coupon-only condition on old sites.
+		"depends_on": "",
+		"description": "How many times each customer may have this rule: with coupon codes, uses of any of its "
+		"codes together; without, documents it was applied to (an automatic rule past the limit is taken off). "
 		+ PER_CUSTOMER_DESCRIPTION,
 	},
 	{
@@ -183,7 +185,7 @@ PRICING_RULE_ELIGIBILITY_FIELDS = [
 		"label": "New Customers Only",
 		"insert_after": "webshop_eligibility_column",
 		"description": "Only customers with no order yet. An order: a submitted Sales Order, or a submitted Sales "
-		"Invoice not made from an order; cancelled documents and returns don't count.",
+		"or POS Invoice not made from an order; cancelled documents and returns don't count.",
 	},
 	{
 		"fieldname": "minimum_customer_orders",

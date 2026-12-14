@@ -5,7 +5,9 @@ much of it a document gets.
 Eligibility: ``eligible_customers`` and ``eligible_customer_groups`` (together a segment: a customer listed, or of
 a listed group or a group under one), ``excluded_customer_groups``, ``new_customers_only`` and
 ``minimum_customer_orders`` (orders as ``coupon_limits`` counts uses: submitted Sales Orders, and submitted Sales
-Invoices not made from one; the order an invoice was made from is that purchase, not an earlier one). A document
+and POS Invoices not made from one; the order an invoice was made from is that purchase, not an earlier one), and an
+automatic rule's ``maximum_use_per_customer`` (issue #2: the documents ERPNext applied it to, ``rule_uses``; a coupon
+rule's limit counts its codes instead). A document
 without a customer is for no one. A coupon code's rule the customer isn't eligible for refuses the code (the cart
 too); an automatic one is taken off the document: its discount off its lines (any other rule on them reapplied),
 the free items it gave, or the transaction discount it set. A line may then miss a lower-priority rule ERPNext
@@ -37,6 +39,8 @@ from webshop.webshop.discounts.coupon_limits import (
 	CouponNotEligibleError,
 	customer_uses,
 	document_customer,
+	orders_with_rule,
+	rule_uses,
 	source_orders,
 )
 from webshop.webshop.discounts.fields import DEAREST_FIRST, EACH_LINE, UNIT_ORDERS
@@ -53,7 +57,14 @@ def has_eligibility(rule):
 		any(rule.get(table) for table in ELIGIBILITY_TABLES)
 		or rule.get("new_customers_only")
 		or rule.get("minimum_customer_orders")
+		or automatic_limit(rule)
 	)
+
+
+def automatic_limit(rule):
+	"""An automatic rule's ``maximum_use_per_customer`` (issue #2); a coupon rule's counts its codes' uses instead
+	(``coupon_limits``)."""
+	return 0 if rule.get("coupon_code_based") else cint(rule.get("maximum_use_per_customer"))
 
 
 def has_allotment(rule):
@@ -75,6 +86,7 @@ def enforce(doc):
 		if not is_eligible(rule, doc, customer):
 			refuse_code(rule, doc)
 			remove(rule, rows, doc)
+			forget(rule, doc)
 			changed = True
 		elif rule.price_or_product_discount == PRICE and has_allotment(rule):
 			changed = allot(rule, rows) or changed
@@ -91,6 +103,7 @@ def enforce(doc):
 			refuse_code(rule, doc)
 			doc.additional_discount_percentage = 0
 			doc.discount_amount = 0
+			forget(rule, doc)
 			changed = True
 		elif (cap := flt(rule.get("maximum_discount_amount"))) and flt(doc.discount_amount) > cap:
 			doc.additional_discount_percentage = 0
@@ -124,6 +137,8 @@ def is_eligible(rule, doc, customer):
 			return False
 		if orders < cint(rule.get("minimum_customer_orders")):
 			return False
+	if limit := automatic_limit(rule):
+		return uses_before(customer, rule, doc) < limit
 	return True
 
 
@@ -139,6 +154,17 @@ def orders_before(customer, doc):
 	if getattr(doc, "_action", None) == "submit":
 		frappe.db.get_value("Customer", customer, "name", for_update=True)
 	return customer_uses(customer, None, exclude=doc) - len(source_orders(doc))
+
+
+def uses_before(customer, rule, doc):
+	"""How many times ``customer`` had the automatic ``rule`` before ``doc``: an invoice made from an order that had
+	it is that order's use, so none before. On submit the rule is locked first, so two documents can't both take a
+	customer's last use."""
+	if source_orders(doc, counted=lambda orders: orders_with_rule(orders, rule.name)):
+		return 0
+	if getattr(doc, "_action", None) == "submit":
+		frappe.db.get_value("Pricing Rule", rule.name, "name", for_update=True)
+	return rule_uses(customer, rule.name, exclude=doc)
 
 
 def refuse_code(rule, doc):
@@ -175,6 +201,13 @@ def remove(rule, rows, doc):
 		row.discount_amount = flt(details.discount_amount)
 		row.rate = flt(row.price_list_rate) - row.discount_amount
 		row.pricing_rules = frappe.as_json(remaining) if remaining else ""
+
+
+def forget(rule, doc):
+	"""Drops ``rule`` from ``doc``'s ``pricing_rules`` (ERPNext's record of the rules it applied), so a document it
+	was taken off is no use of it (``coupon_limits.rule_uses``)."""
+	kept = [detail for detail in doc.get("pricing_rules") or [] if detail.pricing_rule != rule.name]
+	doc.set("pricing_rules", kept)
 
 
 def gave(rule, doc):

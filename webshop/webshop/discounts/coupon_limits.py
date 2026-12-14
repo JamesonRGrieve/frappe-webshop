@@ -96,7 +96,7 @@ def check_eligibility(coupon, customer, emails):
 def check_limit(doc, customer, limit, holder, codes):
 	"""Throws when ``customer`` has used ``codes`` (whose limit ``holder``, a (doctype, name), keeps) ``limit``
 	times already, not counting ``doc``. An invoice made from an order with one of ``codes`` is that order's use."""
-	if not limit or made_from_order_with(doc, codes):
+	if not limit or source_orders(doc, codes):
 		return
 	if not customer:
 		frappe.throw(
@@ -119,17 +119,15 @@ def check_limit(doc, customer, limit, holder, codes):
 		)
 
 
-def made_from_order_with(doc, codes):
-	"""Whether ``doc`` is a Sales or POS Invoice made from a submitted Sales Order with one of ``codes``."""
-	return bool(source_orders(doc, codes))
-
-
-def source_orders(doc, codes=None):
-	"""The submitted Sales Orders (with one of ``codes``; None: any) a Sales or POS Invoice ``doc`` was made from."""
+def source_orders(doc, codes=None, counted=None):
+	"""The submitted Sales Orders a Sales or POS Invoice ``doc`` was made from: with one of ``codes`` (None: any),
+	or those ``counted`` (a function of the order names) keeps."""
 	if doc.doctype not in INVOICE_DOCTYPES:
 		return set()
 	orders = {item.sales_order for item in doc.get("items") or [] if item.get("sales_order")}
-	return orders_with(orders, codes) if orders else set()
+	if not orders:
+		return set()
+	return counted(orders) if counted else orders_with(orders, codes)
 
 
 def orders_with(orders, codes):
@@ -144,24 +142,67 @@ def customer_uses(customer, codes, exclude=None):
 	"""How many times ``customer`` has used any of ``codes`` (None: how many orders they have placed): their
 	submitted Sales Orders with one, and their submitted Sales and POS Invoices (not returns, not consolidated) with
 	one not made from such an order. ``exclude`` (the document being validated) is never counted."""
+	match = {} if codes is None else {"coupon_code": ["in", codes]}
+	return counted_uses(customer, lambda _doctype: match, lambda orders: orders_with(orders, codes), exclude)
+
+
+def rule_uses(customer, rule, exclude=None):
+	"""How many times ``customer`` has had the automatic Pricing Rule ``rule``: their submitted Sales Orders and
+	Sales and POS Invoices (not returns, not consolidated) it was applied to (ERPNext lists every rule it applies,
+	on lines or the whole document, in the document's ``pricing_rules``), less invoices made from such an order.
+	``exclude`` (the document being validated) is never counted."""
+	having = {doctype: rule_documents(doctype, rule) for doctype in USE_DOCTYPES}
+
+	def match(doctype):
+		return {"name": ["in", having[doctype]]} if having[doctype] else None
+
+	return counted_uses(customer, match, lambda orders: orders_with_rule(orders, rule), exclude)
+
+
+def rule_documents(doctype, rule):
+	"""The ``doctype`` documents whose ``pricing_rules`` list ``rule``."""
+	return frappe.get_all(
+		"Pricing Rule Detail",
+		filters={"parenttype": doctype, "pricing_rule": rule},
+		pluck="parent",
+		distinct=True,
+	)
+
+
+def orders_with_rule(orders, rule):
+	"""Of ``orders``, the submitted ones ``rule`` was applied to."""
+	having = set(rule_documents("Sales Order", rule)) & set(orders)
+	return orders_with(having, None) if having else set()
+
+
+def counted_uses(customer, match, counted, exclude):
+	"""``customer``'s submitted Sales Orders, and Sales and POS Invoices (not returns, not consolidated) not made from
+	an order ``counted`` keeps, among those ``match(doctype)`` filters to (None: none of that doctype)."""
 	found = {}
 	for doctype in USE_DOCTYPES:
-		filters = {"docstatus": 1, "customer": customer}
-		if codes is not None:
-			filters["coupon_code"] = ["in", codes]
+		filters = match(doctype)
+		if filters is None:
+			found[doctype] = []
+			continue
+		filters = {**filters, "docstatus": 1, "customer": customer}
 		if doctype in INVOICE_DOCTYPES:
 			filters["is_return"] = 0
 		if doctype == "Sales Invoice":
 			filters["is_consolidated"] = 0
-		if exclude is not None and exclude.doctype == doctype and not exclude.is_new():
-			filters["name"] = ["!=", exclude.name]
-		found[doctype] = frappe.get_all(doctype, filters=filters, pluck="name")
-	invoices = [name for kind in INVOICE_DOCTYPES for name in not_of_orders(kind, found[kind], codes)]
+		names = frappe.get_all(doctype, filters=filters, pluck="name")
+		found[doctype] = [name for name in names if not is_excluded(exclude, doctype, name)]
+	invoices = [name for kind in INVOICE_DOCTYPES for name in not_of_orders(kind, found[kind], counted)]
 	return len(found["Sales Order"]) + len(invoices)
 
 
-def not_of_orders(doctype, invoices, codes):
-	"""Of ``invoices`` (of ``doctype``), those not made from a submitted Sales Order with one of ``codes``."""
+def is_excluded(exclude, doctype, name):
+	"""Whether ``name`` (of ``doctype``) is the saved document ``exclude``."""
+	return exclude is not None and not exclude.is_new() and (exclude.doctype, exclude.name) == (doctype, name)
+
+
+def not_of_orders(doctype, invoices, counted):
+	"""Of ``invoices`` (of ``doctype``), those not made from a Sales Order ``counted`` (a function of the order
+	names) keeps."""
 	if not invoices:
 		return invoices
 	lines = frappe.get_all(
@@ -169,8 +210,8 @@ def not_of_orders(doctype, invoices, codes):
 		filters={"parent": ["in", invoices], "parenttype": doctype, "sales_order": ["is", "set"]},
 		fields=["parent", "sales_order"],
 	)
-	counted = orders_with({line.sales_order for line in lines}, codes)
-	of_orders = {line.parent for line in lines if line.sales_order in counted}
+	of_counted = counted({line.sales_order for line in lines})
+	of_orders = {line.parent for line in lines if line.sales_order in of_counted}
 	return [invoice for invoice in invoices if invoice not in of_orders]
 
 
@@ -184,14 +225,3 @@ def validate_coupon_code(doc):
 			title=_("Invalid Eligible Emails"),
 		)
 	doc.eligible_emails = "\n".join(dict.fromkeys(patterns)) or None
-
-
-def validate_pricing_rule(doc):
-	"""Pricing Rule ``validate``: a per-customer limit counts coupon codes, so it needs a coupon-based rule."""
-	if doc.get("maximum_use_per_customer") and not doc.coupon_code_based:
-		frappe.throw(
-			_(
-				"A per-customer use limit counts uses of the rule's coupon codes: make the rule coupon code based."
-			),
-			title=_("Per-Customer Limit Needs Coupon Codes"),
-		)

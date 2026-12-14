@@ -309,9 +309,9 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponNotEligibleError):
 			quotation.insert()
 
-	def test_rule_limit_needs_coupon_codes(self):
-		with self.assertRaises(frappe.ValidationError):
-			make_rule(title="_Test Automatic Limit", coupon_code_based=0, maximum_use_per_customer=1)
+	def test_automatic_rule_may_have_a_limit(self):
+		rule = make_rule(title="_Test Automatic Limit", coupon_code_based=0, maximum_use_per_customer=1)
+		self.assertEqual(rule.maximum_use_per_customer, 1)
 
 	def test_patch_is_idempotent(self):
 		run_discount_limits_patch()

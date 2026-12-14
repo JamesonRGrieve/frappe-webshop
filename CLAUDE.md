@@ -80,7 +80,11 @@ stores per site**.
     eligibility — `eligible_customers` + `eligible_customer_groups` (a segment: listed customers, or customers
     of a listed group or a group under one), `excluded_customer_groups` (child `Webshop Discount Customer
     Group`), `new_customers_only`, `minimum_customer_orders` (orders counted as `coupon_limits` counts uses,
-    `customer_uses(customer, None)`; an invoice's own order isn't an earlier one; Customer locked on submit) —
+    `customer_uses(customer, None)`; an invoice's own order isn't an earlier one; Customer locked on submit),
+    an automatic rule's `maximum_use_per_customer` (issue #2; patch `add_automatic_rule_limits`: a use is a
+    submitted order or invoice whose `pricing_rules` table, ERPNext's record of every rule it applied, lists it,
+    `coupon_limits.rule_uses`; a rule taken off a document is dropped from that table too; Pricing Rule locked on
+    submit) —
     and discount limits on price rules: `maximum_discount_amount` (all its lines together, or its transaction
     discount), `spread_discount_amount` (once, across its lines by amount), `maximum_discounted_qty` +
     `discounted_qty_order` (Cheapest First | Dearest First | Each Line), `fixed_price_set_qty|price|order|

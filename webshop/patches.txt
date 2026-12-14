@@ -9,3 +9,4 @@ webshop.patches.add_webshop_store_to_orders
 webshop.patches.scope_coupon_codes_to_stores
 webshop.patches.add_discount_limits
 webshop.patches.add_rule_limits
+webshop.patches.add_automatic_rule_limits

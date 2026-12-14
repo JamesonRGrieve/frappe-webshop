@@ -11,10 +11,20 @@ from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
 
+from webshop.patches.add_automatic_rule_limits import execute as run_automatic_rule_limits_patch
 from webshop.patches.add_rule_limits import execute as run_rule_limits_patch
-from webshop.webshop.discounts.coupon_limits import CouponNotEligibleError
+from webshop.webshop.discounts.coupon_limits import CouponNotEligibleError, rule_uses
 from webshop.webshop.discounts.fields import CHEAPEST_FIRST, DEAREST_FIRST, EACH_LINE
-from webshop.webshop.discounts.rule_limits import allot, capped, enforce, gave, remove, round_down, spread
+from webshop.webshop.discounts.rule_limits import (
+	allot,
+	automatic_limit,
+	capped,
+	enforce,
+	gave,
+	remove,
+	round_down,
+	spread,
+)
 from webshop.webshop.discounts.test_coupon_limits import ALICE, make_code, make_customer
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	STORE_A,
@@ -162,6 +172,85 @@ class TestRuleEligibility(FrappeTestCase):
 			make_rule(new_customers_only=1, minimum_customer_orders=2)
 		with self.assertRaises(frappe.ValidationError):
 			make_rule(rate_or_discount="Rate", rate=50, minimum_customer_orders=1)
+		with self.assertRaises(frappe.ValidationError):
+			make_rule(rate_or_discount="Rate", rate=50, maximum_use_per_customer=1)
+
+	# per-customer limit on an automatic rule (issue #2)
+	def test_automatic_rule_once_per_customer(self):
+		make_customer(ALICE)
+		rule = make_rule(maximum_use_per_customer=1)
+		first = order(customer=ALICE, submit=True)
+		self.assertEqual(first.net_total, 900)
+		self.assertEqual(rule_uses(ALICE, rule.name), 1)
+		second = order(customer=ALICE, submit=True)
+		self.assertEqual((second.net_total, second.items[0].pricing_rules), (1000, ""))
+		self.assertEqual(rule_uses(ALICE, rule.name), 1, "an order the rule was taken off is no use of it")
+		self.assertEqual(order(customer="_Test Customer").net_total, 900, "another customer still has it")
+
+	def test_automatic_rule_limit_of_several_uses(self):
+		make_customer(ALICE)
+		make_rule(maximum_use_per_customer=2)
+		order(customer=ALICE, submit=True)
+		self.assertEqual(order(customer=ALICE, submit=True).net_total, 900)
+		self.assertEqual(order(customer=ALICE).net_total, 1000)
+
+	def test_automatic_rule_draft_holds_no_use(self):
+		make_customer(ALICE)
+		make_rule(maximum_use_per_customer=1)
+		order(customer=ALICE)
+		self.assertEqual(order(customer=ALICE).net_total, 900)
+
+	def test_automatic_rule_cancelled_order_gives_its_use_back(self):
+		make_customer(ALICE)
+		rule = make_rule(maximum_use_per_customer=1)
+		order(customer=ALICE, submit=True).cancel()
+		self.assertEqual(rule_uses(ALICE, rule.name), 0)
+		self.assertEqual(order(customer=ALICE).net_total, 900)
+
+	def test_automatic_rule_invoice_of_an_order_is_the_orders_use(self):
+		make_customer(ALICE)
+		rule = make_rule(maximum_use_per_customer=1)
+		first = order(customer=ALICE, submit=True)
+		invoice = frappe.get_doc(make_sales_invoice(first.name))
+		invoice.insert()
+		invoice.submit()
+		self.assertEqual(invoice.net_total, 900, "the invoice of the order keeps the order's discount")
+		self.assertEqual(rule_uses(ALICE, rule.name), 1)
+
+	def test_automatic_transaction_rule_limit(self):
+		make_customer(ALICE)
+		rule = make_rule(apply_on="Transaction", items=[], maximum_use_per_customer=1)
+		self.assertEqual(order(customer=ALICE, submit=True).grand_total, 900)
+		self.assertEqual(rule_uses(ALICE, rule.name), 1)
+		so = order(customer=ALICE, submit=True)
+		discounts = (so.additional_discount_percentage, so.discount_amount, so.grand_total)
+		self.assertEqual(discounts, (0, 0, 1000))
+		self.assertEqual(rule_uses(ALICE, rule.name), 1, "an order the rule was taken off is no use of it")
+
+	def test_coupon_rule_limit_counts_codes_not_applications(self):
+		self.assertEqual(automatic_limit(frappe._dict(coupon_code_based=1, maximum_use_per_customer=1)), 0)
+		self.assertEqual(automatic_limit(frappe._dict(coupon_code_based=0, maximum_use_per_customer=2)), 2)
+
+	def test_automatic_rule_limit_needs_a_customer(self):
+		make_rule(maximum_use_per_customer=1)
+		lead = frappe.get_doc({"doctype": "Lead", "lead_name": "_Test Rule Use Lead"}).insert()
+		quotation = frappe.get_doc(
+			{
+				"doctype": "Quotation",
+				"quotation_to": "Lead",
+				"party_name": lead.name,
+				"company": "_Test Company",
+				"items": [line(ITEM, 1, 100)],
+			}
+		).insert()
+		self.assertEqual(quotation.net_total, 100)
+
+	def test_automatic_rule_limit_patch(self):
+		run_automatic_rule_limits_patch()
+		depends_on = frappe.db.get_value(
+			"Custom Field", {"dt": "Pricing Rule", "fieldname": "maximum_use_per_customer"}, "depends_on"
+		)
+		self.assertFalse(depends_on)
 
 
 class TestRuleAllotment(FrappeTestCase):
