@@ -148,6 +148,13 @@ webshop.ProductGrid = class {
 						${__("Available on backorder")}
 					</span>
 				`;
+			} else if (item.preorder) {
+				// fork (pre-orders): out of stock, it sells as a pre-order
+				return `
+					<span class="preorder mb-2 mt-1">
+						${__("Pre-order")}
+					</span>
+				`;
 			} else if (!item.in_stock) {
 				return `
 					<span class="out-of-stock mb-2 mt-1">
@@ -169,11 +176,11 @@ webshop.ProductGrid = class {
 					</div>
 				</a>
 			`;
-			// fork (catalog mode): no add-to-cart on a catalog-only item's card
+			// fork (catalog mode): no add-to-cart on a catalog-only item's card; fork (pre-orders): a pre-order sells
 		} else if (
 			settings.enabled &&
 			!item.catalog_only &&
-			(settings.allow_items_not_in_stock || item.in_stock)
+			(settings.allow_items_not_in_stock || item.in_stock || item.preorder)
 		) {
 			return `
 				<div id="${item.name}" class="btn

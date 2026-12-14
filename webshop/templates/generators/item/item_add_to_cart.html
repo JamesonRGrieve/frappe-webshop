@@ -42,7 +42,8 @@
 				<span class="no-stock out-of-stock" style="color: var(--primary-color);">
 					{{ _('Available on backorder') }}
 				</span>
-			{% elif product_info.in_stock == 0 %}
+			{# fork (pre-orders): out of stock, it sells as a pre-order (shown below) #}
+			{% elif product_info.in_stock == 0 and not product_info.get("preorder") %}
 				<span class="no-stock out-of-stock">
 					{{ _('Out of stock') }}
 				</span>
@@ -54,6 +55,18 @@
 					{% endif %}
 				</span>
 			{% endif %}
+		</div>
+		{% endif %}
+
+		{# fork (pre-orders): out of stock, it sells as a pre-order, with the date it is expected #}
+		{% if product_info.get("preorder") %}
+		<div class="mt-2">
+			<span class="preorder">
+				{{ _("Pre-order") }}
+				{% if product_info.get("preorder_available_on") %}
+					: {{ _("expected {0}").format(frappe.format_date(product_info.preorder_available_on)) }}
+				{% endif %}
+			</span>
 		</div>
 		{% endif %}
 
@@ -95,8 +108,8 @@
 		<div class="mt-6 mb-5">
 			<div class="mb-4 d-flex">
 				<!-- Add to Cart -->
-				{# fork (catalog mode): no add-to-cart for a catalog-only item #}
-				{% if product_info.price and not product_info.get("catalog_only") and (cart_settings.allow_items_not_in_stock or product_info.get("in_stock")) %}
+				{# fork (catalog mode): no add-to-cart for a catalog-only item; fork (pre-orders): a pre-order sells #}
+				{% if product_info.price and not product_info.get("catalog_only") and (cart_settings.allow_items_not_in_stock or product_info.get("in_stock") or product_info.get("preorder")) %}
 					<a href="/cart" class="btn btn-light btn-view-in-cart hidden mr-2 font-md"
 						role="button">
 						{{  _("View in Cart") if cart_settings.enable_checkout else _("View in Quote") }}
@@ -110,7 +123,10 @@
 								<use href="#icon-assets"></use>
 							</svg>
 						</span>
+						{# fork (pre-orders): a pre-order's button says so #}
+						{% if product_info.get("preorder") %}{{ _("Pre-order") }}{% else %}
 						{{ _("Add to Cart") if cart_settings.enable_checkout else  _("Add to Quote") }}
+						{% endif %}
 					</button>
 				{% endif %}
 

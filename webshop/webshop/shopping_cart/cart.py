@@ -146,6 +146,8 @@ def place_order():
 				"Website Item", {"item_code": item.item_code}, "website_warehouse"
 			)
 			is_stock_item = frappe.db.get_value("Item", item.item_code, "is_stock_item")
+			if item.get("is_preorder"):  # fork (pre-orders): sold out of stock as a pre-order
+				continue
 
 			if is_stock_item:
 				item_stock = get_web_item_qty_in_stock(item.item_code, "website_warehouse")

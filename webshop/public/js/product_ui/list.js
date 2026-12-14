@@ -134,6 +134,12 @@ webshop.ProductList = class {
 						${__("Available on backorder")}
 					</span>
 				`;
+			} else if (item.preorder) {
+				// fork (pre-orders): out of stock, it sells as a pre-order
+				return `
+					<br>
+					<span class="preorder mt-2">${__("Pre-order")}</span>
+				`;
 			} else if (!item.in_stock) {
 				return `
 					<br>
@@ -172,11 +178,11 @@ webshop.ProductList = class {
 					</div>
 				</a>
 			`;
-			// fork (catalog mode): no add-to-cart on a catalog-only item's card
+			// fork (catalog mode): no add-to-cart on a catalog-only item's card; fork (pre-orders): a pre-order sells
 		} else if (
 			settings.enabled &&
 			!item.catalog_only &&
-			(settings.allow_items_not_in_stock || item.in_stock)
+			(settings.allow_items_not_in_stock || item.in_stock || item.preorder)
 		) {
 			return `
 				<div id="${item.name}" class="btn

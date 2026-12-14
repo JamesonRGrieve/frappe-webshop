@@ -6,6 +6,7 @@ from frappe.utils import flt
 
 from webshop.webshop.catalog_mode.catalog import mark_catalog_only
 from webshop.webshop.doctype.item_review.item_review import get_customer
+from webshop.webshop.preorders.preorder import mark_preorder
 from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
 from webshop.webshop.store import get_store_settings, public_route, store_website_items
 from webshop.webshop.utils.product import get_non_stock_item_status
@@ -243,6 +244,7 @@ class ProductQuery:
 			item.in_cart = item.item_code in cart_items
 			item.route = public_route(item.route)  # fork (multi-store): linked at its path on this host
 			mark_catalog_only(item, item.item_code)  # fork (catalog mode): no add-to-cart on its card
+			mark_preorder(item, item.item_code)  # fork (pre-orders): out of stock, it may sell as a pre-order
 
 			item.wished = False
 			if frappe.db.exists(

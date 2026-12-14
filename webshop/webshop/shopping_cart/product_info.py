@@ -9,6 +9,7 @@ from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
 	show_quantity_in_website,
 )
+from webshop.webshop.preorders.preorder import mark_preorder
 from webshop.webshop.shopping_cart.cart import _get_cart_quotation, _set_price_list, get_party
 from webshop.webshop.utils.product import get_non_stock_item_status, get_web_item_qty_in_stock
 
@@ -83,6 +84,7 @@ def get_product_info_for_website(item_code, skip_quotation_creation=False):
 				product_info["qty"] = item[0].qty
 
 	mark_catalog_only(product_info, item_code)  # fork (catalog mode): no add-to-cart for it
+	mark_preorder(product_info, item_code)  # fork (pre-orders): out of stock, it may sell as a pre-order
 	return frappe._dict({"product_info": product_info, "cart_settings": cart_settings})
 
 

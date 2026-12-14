@@ -5,6 +5,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from webshop.webshop.catalog_mode.fields import add_catalog_mode_fields
 from webshop.webshop.discounts.fields import add_discount_limit_fields
+from webshop.webshop.preorders.fields import add_preorder_fields
 from webshop.webshop.store import add_order_store_fields, scope_coupon_codes_to_stores
 from webshop.webshop.utils.setup import has_ecommerce_fields
 
@@ -19,6 +20,7 @@ def after_install():
 	scope_coupon_codes_to_stores()  # fork (multi-store)
 	add_discount_limit_fields()  # fork (discount limits)
 	add_catalog_mode_fields()  # fork (catalog mode)
+	add_preorder_fields()  # fork (pre-orders)
 	navbar_add_products_link()
 	say_thanks()
 
