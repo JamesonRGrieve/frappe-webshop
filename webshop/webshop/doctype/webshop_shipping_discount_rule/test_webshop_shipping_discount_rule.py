@@ -18,14 +18,20 @@ class TestWebshopShippingDiscountRule(IntegrationTestCase):
 		self.assertIn(("Pricing Rule", "shipping_discount_rules"), parents)
 
 
+# A child table is a Table or a Table MultiSelect field (shipping_discount_rules is a Table MultiSelect).
+TABLE_TYPES = ["Table", "Table MultiSelect"]
+
+
 def table_fields(doctype: str) -> list[frappe._dict]:
-	"""Every Table field, standard or custom, whose rows are `doctype`."""
+	"""Every Table or Table MultiSelect field, standard or custom, whose rows are `doctype`."""
 	standard = frappe.get_all(
-		"DocField", filters={"fieldtype": "Table", "options": doctype}, fields=["parent", "fieldname"]
+		"DocField",
+		filters={"fieldtype": ["in", TABLE_TYPES], "options": doctype},
+		fields=["parent", "fieldname"],
 	)
 	custom = frappe.get_all(
 		"Custom Field",
-		filters={"fieldtype": "Table", "options": doctype},
+		filters={"fieldtype": ["in", TABLE_TYPES], "options": doctype},
 		fields=["dt as parent", "fieldname"],
 	)
 	return [*standard, *custom]

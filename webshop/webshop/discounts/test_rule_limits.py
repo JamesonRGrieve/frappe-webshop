@@ -530,8 +530,11 @@ class TestRuleEnforcement(FrappeTestCase):
 			doctype="Sales Order",
 			customer="_Test Customer",
 			items=[],
+			pricing_rules=[],
 			calculate_taxes_and_totals=lambda: totals.append(1),
 		)
+		# forget() writes the document's pricing_rules back through Document.set.
+		doc.set = lambda key, value: doc.update({key: value})
 		found = {"_Test Deleted Rule": [], transaction.name: [], ineligible.name: []}
 		with (
 			patch("webshop.webshop.discounts.rule_limits.item_rule_names", return_value=found),

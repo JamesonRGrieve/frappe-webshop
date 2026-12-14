@@ -8,7 +8,6 @@ from unittest.mock import patch
 import frappe
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
-from webshop.webshop.discounts.coupon_limits import USE_DOCTYPES
 from webshop.webshop.discounts.shipping import charge_without, discount_off, discounted_charge, ships_to
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	CART_USER,
@@ -28,6 +27,8 @@ FLAT, BANDED, OTHER = (
 	"_Test Webshop Other Shipping",
 )
 FLAT_CHARGE = 50
+# The selling documents a shipping discount is written on (a POS Invoice carries no shipping rule's charge here).
+SHIPPING_DOCTYPES = ("Quotation", "Sales Order", "Sales Invoice")
 
 
 def make_shipping_rule(name, based_on="Fixed", amount=FLAT_CHARGE, bands=()):
@@ -214,7 +215,7 @@ class TestShippingDiscounts(FrappeTestCase):
 
 	def test_every_selling_document(self):
 		make_rule("Free Shipping")
-		for doctype in ("Quotation", *USE_DOCTYPES):
+		for doctype in SHIPPING_DOCTYPES:
 			doc = frappe.get_doc(
 				{
 					"doctype": doctype,
