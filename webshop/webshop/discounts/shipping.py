@@ -27,6 +27,12 @@ from webshop.webshop.discounts.fields import AMOUNT, FREE_SHIPPING, PERCENTAGE
 SHIPPING_DISCOUNT_SET = "ifnull(`tabPricing Rule`.shipping_discount, '') != ''"
 # Shipping Rule.apply converts its charge to the document's currency at this precision; so does charge_without.
 CONVERTED_PRECISION = 2
+# Calculation bases whose charge for part of a document only the app adding them can work out
+# (erpnext-shipping's Table Rate and Carrier Rate). That app registers the hook below (FDM ruling,
+# 2026-12-15): a dotted path to ``(shipping_rule, doc, lines) -> amount``, in the company's currency
+# as ``get_shipping_amount_from_rules`` gives it. Webshop never imports that app.
+CHARGE_FOR_LINES_HOOK = "shipping_rule_charge_for_lines"
+HOOKED_BASES = ("Table Rate", "Carrier Rate")
 
 
 def discounted_charge(shipping_rule, doc, charge):
@@ -128,6 +134,8 @@ def charge_without(shipping_rule, doc, items):
 			amount = shipping_rule.get_shipping_amount_from_rules(
 				sum(flt(line.total_weight) for line in others)
 			)
+		case based_on if based_on in HOOKED_BASES:
+			amount = charge_for_lines(shipping_rule, doc, others)
 		case _:
 			amount = shipping_rule.shipping_amount
 	if doc.currency != doc.company_currency:
@@ -147,3 +155,19 @@ def validate_pricing_rule(doc):
 		frappe.throw(frappe._("A shipping discount amount is more than 0."))
 	if kind == FREE_SHIPPING:
 		doc.shipping_discount_value = 0
+
+
+def charge_for_lines(shipping_rule, doc, lines):
+	"""What ``shipping_rule`` (a Table Rate or Carrier Rate rule) charges for ``lines`` alone,
+	through the app's ``shipping_rule_charge_for_lines`` hook. Without the hook the item-limited
+	discount is refused: the rule's own ``shipping_amount`` is not its charge on these bases."""
+	hooks = frappe.get_hooks(CHARGE_FOR_LINES_HOOK)
+	if not hooks:
+		frappe.throw(
+			frappe._(
+				"A shipping discount limited to items can't be worked out on a {0} Shipping Rule ({1}): "
+				"no installed app prices part of an order for it. Remove the discount's item limit or "
+				"use another Shipping Rule."
+			).format(shipping_rule.calculate_based_on, shipping_rule.name)
+		)
+	return flt(frappe.get_attr(hooks[-1])(shipping_rule, doc, lines))

@@ -70,7 +70,10 @@ stores per site**.
     `shipping_discount_value`, `_cap`, `max_shipping_charge`, limited to `shipping_discount_rules`
     (Shipping Rules), `_zones` (country, optional state of the shipping address) and `_items` (items +
     their variants, item groups + subgroups: only the share those items bring = charge less the same
-    Shipping Rule's charge for the other lines alone). A rule gives it exactly when ERPNext applies the
+    Shipping Rule's charge for the other lines alone; on a Table Rate or Carrier Rate rule (erpnext-shipping) that
+    charge comes from the `shipping_rule_charge_for_lines` hook, `(rule, doc, lines) -> amount` in company currency,
+    FDM ruling 2026-12-15, and without the hook an item-limited discount there is refused, never priced at the
+    rule's `shipping_amount`). A rule gives it exactly when ERPNext applies the
     rule: listed in an item's `pricing_rules`, or a Transaction rule selected by ERPNext's own
     `get_other_conditions` + qty/amount + dynamic-condition filters; coupon rules only with their code;
     rule currency = document currency. The largest of several is given (never summed).

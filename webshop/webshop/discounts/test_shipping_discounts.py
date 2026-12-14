@@ -284,6 +284,30 @@ class TestShippingDiscountEdges(FrappeTestCase):
 		fixed = frappe._dict(calculate_based_on="Fixed", shipping_amount=100)
 		self.assertEqual(charge_without(fixed, doc, NoItems()), 33.33)
 
+	def test_charge_without_on_a_hooked_basis_asks_the_hook(self):
+		lines = [frappe._dict(item_code="A"), frappe._dict(item_code="B")]
+		doc = frappe._dict(items=lines, currency="INR", company_currency="INR")
+		calls = []
+
+		def charge_for_lines(rule, document, priced):
+			calls.append(priced)
+			return 12.5
+
+		for basis in ("Table Rate", "Carrier Rate"):
+			rule = frappe._dict(name="R", calculate_based_on=basis, shipping_amount=999)
+			with (
+				patch("frappe.get_hooks", return_value=["shipping.charge_for_lines"]),
+				patch("frappe.get_attr", return_value=charge_for_lines),
+			):
+				self.assertEqual(charge_without(rule, doc, NoItems()), 12.5)
+		self.assertEqual(calls, [lines, lines])
+
+	def test_charge_without_on_a_hooked_basis_without_the_hook_refuses(self):
+		doc = frappe._dict(items=[frappe._dict(item_code="A")], currency="INR", company_currency="INR")
+		rule = frappe._dict(name="R", calculate_based_on="Table Rate", shipping_amount=999)
+		with patch("frappe.get_hooks", return_value=[]), self.assertRaises(frappe.ValidationError):
+			charge_without(rule, doc, NoItems())
+
 
 class TestCartShippingDiscount(StoreCartTestCase):
 	def test_cart_charges_discounted_shipping(self):
