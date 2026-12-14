@@ -1,0 +1,23 @@
+{# fork (returns, issue #13): a Sales Order's return requests, and the link to ask for one #}
+{% if doc.doctype == "Sales Order" and doc.docstatus == 1 %}
+{% set returns = webshop_returns(doc.doctype, doc.name) %}
+{% if returns.requests or returns.can_request %}
+<div class="order-container mt-4">
+	<div class="font-md font-weight-bold mb-2">{{ _("Returns") }}</div>
+	{% for request in returns.requests %}
+	<div class="d-flex justify-content-between border-bottom py-2">
+		<span>{{ request.name }} · {{ frappe.format(request.requested_on, {"fieldtype": "Datetime"}) }}</span>
+		<span class="indicator-pill">{{ _(request.status) }}</span>
+	</div>
+	{% if request.resolution_note %}
+	<div class="text-muted small py-1">{{ request.resolution_note }}</div>
+	{% endif %}
+	{% endfor %}
+	{% if returns.can_request %}
+	<a class="btn btn-default btn-sm mt-2" href="/return-request?order={{ doc.name | urlencode }}">
+		{{ _("Request a Return") }}
+	</a>
+	{% endif %}
+</div>
+{% endif %}
+{% endif %}

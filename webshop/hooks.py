@@ -26,6 +26,8 @@ jinja = {
 		"webshop.webshop.store.public_route",
 		# fork (shipment tracking): an order's shipments, for order and delivery emails
 		"webshop.webshop.shipment_tracking.tracking.webshop_shipments",
+		# fork (returns): an order's return requests, for the order page
+		"webshop.webshop.returns.returns.webshop_returns",
 	]
 }
 

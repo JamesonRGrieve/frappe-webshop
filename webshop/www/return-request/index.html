@@ -1,0 +1,44 @@
+{# fork (returns, issue #13): the customer's return request form; posts without script #}
+{% extends "templates/web.html" %}
+
+{% block title %}{{ _("Return Items") }}{% endblock %}
+
+{% block page_content %}
+<h3>{{ _("Return items of order {0}").format(order.name) }}</h3>
+{% if lines %}
+<form method="POST" action="/api/method/webshop.webshop.returns.portal.request_return">
+	<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+	<input type="hidden" name="sales_order" value="{{ order.name }}">
+	<table class="table">
+		<thead>
+			<tr>
+				<th>{{ _("Item") }}</th>
+				<th class="text-right">{{ _("Delivered") }}</th>
+				<th class="text-right">{{ _("Return") }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for line in lines %}
+			<tr>
+				<td>{{ line.item_name }}</td>
+				<td class="text-right">{{ frappe.format(line.delivered_qty, {"fieldtype": "Float"}) }}</td>
+				<td class="text-right">
+					<input type="number" class="form-control text-right" name="{{ qty_prefix }}{{ line.name }}"
+						min="0" max="{{ line.returnable }}" step="any" value="0">
+				</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	<div class="form-group">
+		<label for="return-reason">{{ _("Reason") }}</label>
+		<textarea id="return-reason" name="reason" class="form-control" rows="3" required></textarea>
+	</div>
+	<button type="submit" class="btn btn-primary">{{ _("Request Return") }}</button>
+	<a href="/orders/{{ order.name }}" class="btn btn-default">{{ _("Back to Order") }}</a>
+</form>
+{% else %}
+<p>{{ _("Nothing of this order is left to return.") }}</p>
+<a href="/orders/{{ order.name }}" class="btn btn-default">{{ _("Back to Order") }}</a>
+{% endif %}
+{% endblock %}

@@ -144,6 +144,17 @@ stores per site**.
   `Quotation.abandoned_cart_reminded_on`. The link `reminders.restore_cart?token=` (cart|expiry|HMAC with the site's
   encryption key) makes the cart the logged-in owner's current one (a guest logs in first).
 
+- **Returns** (`webshop/webshop/returns/`, issue #13; doctypes `Webshop Return Request` + `Webshop Return Request
+  Item`): the order page (`templates/includes/order/returns.html`, Jinja method `webshop_returns`) lists a Sales Order's
+  requests and links `/return-request?order=` (`www/return-request`, a plain form posting to
+  `returns.portal.request_return`; the logged-in owner only, by the order's portal permission). A line returns at most
+  its delivered qty less what other requests not Rejected ask (`returns.returnable_lines`). Status Requested →
+  Approved | Rejected → Received → Refunded, lines fixed once approved. **Received** makes the return Delivery Notes
+  (restock; against the order's submitted Delivery Notes, oldest first, each at most what ERPNext's
+  `make_return_doc` leaves to return), **Refunded** the credit notes (return Sales Invoices, `update_stock` 0); their
+  names are recorded on the request. An order invoiced with `update_stock` and no Delivery Note can't be restocked
+  this way (refused, nothing to return).
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |

@@ -187,6 +187,8 @@
 
 	{# fork (shipment tracking): the order's shipments #}
 	{% include "webshop/templates/includes/order/shipments.html" %}
+	{# fork (returns): the order's return requests #}
+	{% include "webshop/templates/includes/order/returns.html" %}
 
 	{% if doc.terms %}
 		<div class="terms-and-condition text-muted small">
