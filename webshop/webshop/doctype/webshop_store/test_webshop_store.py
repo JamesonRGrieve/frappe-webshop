@@ -27,6 +27,7 @@ test_dependencies = ["Price List", "Customer Group", "Currency Exchange"]
 class TestWebshopStoreSchema(schema.SchemaCase):
 	DOCTYPE = "Webshop Store"
 
+
 HUB = "_Test 3S Hub Store"
 
 
