@@ -1,0 +1,28 @@
+{#- Fork (shipment tracking, issue #14): the order's shipments; also an include for order and delivery emails. -#}
+{% if shipments %}
+	<div class="order-item-table order-shipments">
+		<div class="row order-items order-item-header text-muted">
+			<div class="col-sm-12 h6 text-uppercase">
+				{{ _("Shipments") }}
+			</div>
+		</div>
+		{% for shipment in shipments %}
+		<div class="row order-items">
+			<div class="col-sm-4">{{ shipment.carrier or "" }} {{ shipment.carrier_service or "" }}</div>
+			<div class="col-sm-4">
+				{% if shipment.tracking_url and shipment.awb_number %}
+					<a href="{{ shipment.tracking_url }}" target="_blank" rel="noopener">{{ shipment.awb_number }}</a>
+				{% elif shipment.tracking_url %}
+					<a href="{{ shipment.tracking_url }}" target="_blank" rel="noopener">{{ _("Track") }}</a>
+				{% else %}
+					{{ shipment.awb_number or "" }}
+				{% endif %}
+			</div>
+			<div class="col-sm-4 text-muted">
+				{{ _(shipment.tracking_status) if shipment.tracking_status else _("Shipped") }}
+				{% if shipment.pickup_date %} ({{ frappe.format_date(shipment.pickup_date) }}){% endif %}
+			</div>
+		</div>
+		{% endfor %}
+	</div>
+{% endif %}

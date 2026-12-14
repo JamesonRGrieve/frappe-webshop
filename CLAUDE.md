@@ -113,6 +113,12 @@ stores per site**.
   (`preorder.is_preorder`): marked like catalog mode, "Pre-order" shown instead of "Out of stock", add-to-cart
   allowed; `flag_preorder_lines` (Quotation `validate`) flags cart lines, the mapper carries the flag on;
   `place_order` skips the stock check for a flagged line. Payment is the store's normal checkout.
+- **Shipment tracking** (`webshop/webshop/shipment_tracking/`, issue #14): no new doctype. `tracking.document_shipments`
+  finds the submitted ERPNext Shipments carrying a Sales Order's, Sales Invoice's or Delivery Note's goods (Shipment
+  Delivery Note rows → Delivery Notes → `against_sales_order`; an invoice's lines' order and Delivery Note). The order
+  page shows them (`templates/includes/order/shipments.html`: carrier, service, tracking number linked to
+  `tracking_url`, status). For emails, Jinja method `webshop_shipments(doctype, name)`: in a Notification,
+  `{% set shipments = webshop_shipments(doc.doctype, doc.name) %}{% include "webshop/templates/includes/order/shipments.html" %}`.
 
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
@@ -127,7 +133,7 @@ stores per site**.
 | `crud_events/quotation/validate_shopping_cart_items` | cart lines must be Website Items the store sells (`sells_in_store`) |
 | `crud_events/price_list/check_impact_on_cart` | currency change re-validates stores using the price list |
 | `override_doctype/payment_request` | success URL + gateway account from the selling company's store |
-| `templates/pages/order.py` | `enabled_checkout` from the order company's store |
+| `templates/pages/order.py` | `enabled_checkout` from the order company's store; `# fork (shipment tracking)`: `context.shipments` (and `order.html` includes the section) |
 | `website_item.json` | `webshop_store` and `additional_stores` fields (+ `modified` bump so migrate syncs them) |
 | ERPNext `Coupon Code` (not edited; customised from here) | `webshop_store` custom field, `coupon_code` unique → per-store (Property Setter + dropped index + validate hook); eligibility + per-customer limit fields, eligible emails normalised on validate |
 | ERPNext `Pricing Rule` (not edited; customised from here) | per-customer limit, shipping discount, eligibility and discount-limit fields, validated (`crud_events/pricing_rule`); enforced on selling documents (`crud_events/sales_document/enforce_rule_limits`) |

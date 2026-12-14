@@ -185,6 +185,9 @@
 		</div>
 	{% endif %}
 
+	{# fork (shipment tracking): the order's shipments #}
+	{% include "webshop/templates/includes/order/shipments.html" %}
+
 	{% if doc.terms %}
 		<div class="terms-and-condition text-muted small">
 			<hr>

@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 
 from webshop.webshop.doctype.webshop_settings.webshop_settings import show_attachments
+from webshop.webshop.shipment_tracking.tracking import document_shipments
 from webshop.webshop.store import get_document_store_settings
 
 
@@ -28,6 +29,8 @@ def get_context(context):
 	context.enabled_checkout = get_document_store_settings(
 		frappe.get_doc("Webshop Settings"), frappe.form_dict.doctype, frappe.form_dict.name
 	).enable_checkout
+	# fork (shipment tracking): the order's shipments, carrier and tracking
+	context.shipments = document_shipments(frappe.form_dict.doctype, frappe.form_dict.name)
 
 	default_print_format = frappe.db.get_value(
 		"Property Setter",

@@ -21,7 +21,13 @@ on_session_creation = [
 	"webshop.webshop.shopping_cart.utils.set_cart_count",
 ]
 # fork (multi-store): templates link a store page at its path on the request's host (store.public_route)
-jinja = {"methods": ["webshop.webshop.store.public_route"]}
+jinja = {
+	"methods": [
+		"webshop.webshop.store.public_route",
+		# fork (shipment tracking): an order's shipments, for order and delivery emails
+		"webshop.webshop.shipment_tracking.tracking.webshop_shipments",
+	]
+}
 
 update_website_context = [
 	"webshop.webshop.shopping_cart.utils.update_website_context",
