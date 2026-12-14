@@ -167,7 +167,18 @@ def get_store_settings(settings):
 	store_name = get_current_store()
 	if not store_name:
 		return settings
-	return overlay_store(settings, frappe.get_cached_doc("Webshop Store", store_name))
+	return language_price_list(overlay_store(settings, frappe.get_cached_doc("Webshop Store", store_name)))
+
+
+def language_price_list(settings):
+	"""Languages (issue #12): the price list a ``webshop_price_list_resolver`` hook names for this request replaces
+	the store's (frappe-public-site-router: the price list of the request's language on its Public Site, so a
+	language can sell in its own currency). No hook or no answer: unchanged."""
+	for resolver in frappe.get_hooks("webshop_price_list_resolver"):
+		price_list = frappe.get_attr(resolver)()
+		if price_list:
+			settings.price_list = price_list
+	return settings
 
 
 def get_document_store_settings(settings, doctype, name):

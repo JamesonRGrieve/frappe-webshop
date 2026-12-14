@@ -9,6 +9,7 @@ from webshop.webshop.doctype.item_review.item_review import get_customer
 from webshop.webshop.preorders.preorder import mark_preorder
 from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
 from webshop.webshop.store import get_store_settings, public_route, store_website_items
+from webshop.webshop.translations.text import translate_rows  # fork (languages)
 from webshop.webshop.utils.product import get_non_stock_item_status
 
 
@@ -87,6 +88,7 @@ class ProductQuery:
 			cart_items = self.get_cart_items()
 
 		result, discount_list = self.add_display_details(result, discount_list, cart_items)
+		translate_rows(result)  # fork (languages): the cards' product text in the request's language
 
 		discounts = []
 		if discount_list:

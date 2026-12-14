@@ -28,6 +28,7 @@ from webshop.webshop.store import (
 	public_routes,
 	sells_in_store,
 )
+from webshop.webshop.translations.text import translate_record  # fork (languages)
 from webshop.webshop.variant_selector.item_variants_cache import (
 	ItemVariantsCacheManager,
 )
@@ -223,6 +224,7 @@ class WebsiteItem(WebsiteGenerator):
 		context.show_search = True
 		context.search_link = "/search"
 		context.body_class = "product-page"
+		translate_record(self)  # fork (languages): the product's text in the request's language
 
 		context.parents = get_parent_item_groups(self.item_group, from_item=True)  # breadcumbs
 		self.attributes = frappe.get_all(

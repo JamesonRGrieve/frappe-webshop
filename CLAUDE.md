@@ -197,6 +197,14 @@ stores per site**.
   mapping (`deliver_renewal`), so billing stays single and stock moves on its submit. Cancelling the order cancels its
   subscriptions. v1 limit: a plan line carries no options (#9) and isn't part of a composite (#10) (refused).
 
+- **Languages** (`webshop/webshop/translations/`, issue #12, with frappe-public-site-router #4, which sets
+  `frappe.local.lang` from a Public Site's language prefix or host). Product and category text comes from Frappe's
+  own `Translation` records in the request's language (`text.translated` = `_()`), in memory for the render only: the
+  product page (`website_item.get_context`), the category page (`item_group.get_context`), the listing/search cards
+  (`ProductQuery.query`) and the cart's item names (`cart_items.html`), each a marked line. `store.language_price_list`:
+  a `webshop_price_list_resolver` hook (the router: the price list of the request's language row) replaces the store's
+  price list in `get_store_settings`, so a language can sell in its own currency.
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |

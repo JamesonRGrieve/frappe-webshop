@@ -9,6 +9,7 @@ from frappe.website.website_generator import WebsiteGenerator
 
 from webshop.webshop.product_data_engine.filters import ProductFiltersBuilder
 from webshop.webshop.store import is_multi_store, public_routes
+from webshop.webshop.translations.text import translate_category  # fork (languages)
 
 
 class WebshopItemGroup(ItemGroup, WebsiteGenerator):
@@ -84,6 +85,7 @@ class WebshopItemGroup(ItemGroup, WebsiteGenerator):
 		context.title = self.website_title or self.name
 		context.name = self.name
 		context.item_group_name = self.item_group_name
+		translate_category(self, context)  # fork (languages): the category's text in the request's language
 
 		return context
 
