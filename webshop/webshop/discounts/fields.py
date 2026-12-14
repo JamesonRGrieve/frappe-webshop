@@ -293,15 +293,33 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 ]
 
 
+# Issue #5: a Promotional Scheme's eligibility and per-customer limit, copied onto the Pricing Rules it makes
+# (rule_limits.copy_scheme_limits); the limit counts the scheme's uses, any of its rules.
+PROMOTIONAL_SCHEME_FIELDS = [
+	*PRICING_RULE_ELIGIBILITY_FIELDS,
+	{
+		"fieldname": "maximum_use_per_customer",
+		"fieldtype": "Int",
+		"label": "Maximum Use per Customer",
+		"insert_after": "minimum_customer_orders",
+		"non_negative": 1,
+		"description": "How many times each customer may have this scheme: documents any of its rules was applied to "
+		"(past the limit its rules are taken off). " + PER_CUSTOMER_DESCRIPTION,
+	},
+]
+
+
 def add_discount_limit_fields():
-	"""Coupon Code's per-customer limit and eligibility, and Pricing Rule's per-customer limit, shipping
-	discount (card 405), eligibility and discount limits (card 407) (install + patches; idempotent)."""
+	"""Coupon Code's per-customer limit and eligibility, Pricing Rule's per-customer limit, shipping discount (card
+	405), eligibility and discount limits (card 407), and Promotional Scheme's eligibility and per-customer limit
+	(issue #5) (install + patches; idempotent)."""
 	create_custom_fields(
 		{
 			"Coupon Code": COUPON_CODE_FIELDS,
 			"Pricing Rule": PRICING_RULE_FIELDS
 			+ PRICING_RULE_ELIGIBILITY_FIELDS
 			+ PRICING_RULE_ALLOTMENT_FIELDS,
+			"Promotional Scheme": PROMOTIONAL_SCHEME_FIELDS,
 		},
 		update=True,
 	)

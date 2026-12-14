@@ -11,7 +11,8 @@ rule's limit counts its codes instead). A document
 without a customer is for no one. A coupon code's rule the customer isn't eligible for refuses the code (the cart
 too); an automatic one is taken off the document: its discount off its lines (any other rule on them reapplied),
 the free items it gave, or the transaction discount it set. A line may then miss a lower-priority rule ERPNext
-would have chosen instead: less off, never more.
+would have chosen instead: less off, never more. A Promotional Scheme's eligibility and per-customer limit (issue
+#5) are copied onto the rules it makes (``copy_scheme_limits``); its limit counts documents any of them was applied to.
 
 How much (price discounts only): ``maximum_discounted_qty`` units (the cheapest or dearest first, or so many of each
 line) get the discount; ``spread_discount_amount`` is taken off once, spread across the rule's lines in proportion
@@ -46,6 +47,13 @@ from webshop.webshop.discounts.coupon_limits import (
 from webshop.webshop.discounts.fields import DEAREST_FIRST, EACH_LINE, UNIT_ORDERS
 
 ELIGIBILITY_TABLES = ("eligible_customers", "eligible_customer_groups", "excluded_customer_groups")
+# A Promotional Scheme's eligibility and limit, copied onto its rules (issue #5): fields, and tables by row link.
+SCHEME_FIELDS = ("new_customers_only", "minimum_customer_orders", "maximum_use_per_customer")
+SCHEME_TABLES = {
+	"eligible_customers": "customer",
+	"eligible_customer_groups": "customer_group",
+	"excluded_customer_groups": "customer_group",
+}
 ITEM_LIMITS = ("spread_discount_amount", "maximum_discounted_qty", "fixed_price_set_qty")
 PRICE = "Price"
 # Rounding a line's discount per unit down: a float a hair under a whole cent is that cent.
@@ -163,7 +171,10 @@ def uses_before(customer, rule, doc):
 	if source_orders(doc, counted=lambda orders: orders_with_rule(orders, rule.name)):
 		return 0
 	if getattr(doc, "_action", None) == "submit":
-		frappe.db.get_value("Pricing Rule", rule.name, "name", for_update=True)
+		if scheme := rule.get("promotional_scheme"):
+			frappe.db.get_value("Promotional Scheme", scheme, "name", for_update=True)
+		else:
+			frappe.db.get_value("Pricing Rule", rule.name, "name", for_update=True)
 	return rule_uses(customer, rule.name, exclude=doc)
 
 
@@ -318,6 +329,19 @@ def capped(given, cap):
 
 
 # -- the rule itself -------------------------------------------------------------------------------------------
+
+
+def copy_scheme_limits(doc):
+	"""Pricing Rule ``validate``: a rule a Promotional Scheme made takes the scheme's eligibility and per-customer
+	limit (issue #5). ERPNext copies only its own fields onto a scheme's rules, saving each on every save of the
+	scheme, so this runs then too."""
+	if not doc.get("promotional_scheme"):
+		return
+	scheme = frappe.get_doc("Promotional Scheme", doc.promotional_scheme)
+	for field in SCHEME_FIELDS:
+		doc.set(field, scheme.get(field))
+	for table, link in SCHEME_TABLES.items():
+		doc.set(table, [{link: row.get(link)} for row in scheme.get(table) or []])
 
 
 def validate_pricing_rule(doc):

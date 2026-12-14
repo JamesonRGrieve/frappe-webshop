@@ -84,7 +84,10 @@ stores per site**.
     an automatic rule's `maximum_use_per_customer` (issue #2; patch `add_automatic_rule_limits`: a use is a
     submitted order or invoice whose `pricing_rules` table, ERPNext's record of every rule it applied, lists it,
     `coupon_limits.rule_uses`; a rule taken off a document is dropped from that table too; Pricing Rule locked on
-    submit) —
+    submit). A **Promotional Scheme** has the same eligibility fields and `maximum_use_per_customer` (issue #5; patch
+    `add_promotional_scheme_limits`): Pricing Rule `validate` copies them onto every rule the scheme makes
+    (`copy_scheme_limits`; ERPNext re-saves them on each scheme save), and the limit counts documents any of the
+    scheme's rules was applied to (`coupon_limits.limit_rules`; the Promotional Scheme locked on submit) —
     and discount limits on price rules: `maximum_discount_amount` (all its lines together, or its transaction
     discount), `spread_discount_amount` (once, across its lines by amount), `maximum_discounted_qty` +
     `discounted_qty_order` (Cheapest First | Dearest First | Each Line), `fixed_price_set_qty|price|order|

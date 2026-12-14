@@ -160,13 +160,21 @@ def rule_uses(customer, rule, exclude=None):
 
 
 def rule_documents(doctype, rule):
-	"""The ``doctype`` documents whose ``pricing_rules`` list ``rule``."""
+	"""The ``doctype`` documents whose ``pricing_rules`` list ``rule``, or any rule of its Promotional Scheme."""
 	return frappe.get_all(
 		"Pricing Rule Detail",
-		filters={"parenttype": doctype, "pricing_rule": rule},
+		filters={"parenttype": doctype, "pricing_rule": ["in", limit_rules(rule)]},
 		pluck="parent",
 		distinct=True,
 	)
+
+
+def limit_rules(rule):
+	"""The Pricing Rules sharing ``rule``'s per-customer limit: a Promotional Scheme's limit is the scheme's, so
+	every rule it made (one per slab), issue #5; any other rule's is its own."""
+	if scheme := frappe.db.get_value("Pricing Rule", rule, "promotional_scheme"):
+		return frappe.get_all("Pricing Rule", filters={"promotional_scheme": scheme}, pluck="name")
+	return [rule]
 
 
 def orders_with_rule(orders, rule):

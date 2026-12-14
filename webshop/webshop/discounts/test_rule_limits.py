@@ -12,6 +12,7 @@ from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_orde
 from frappe.tests.utils import FrappeTestCase
 
 from webshop.patches.add_automatic_rule_limits import execute as run_automatic_rule_limits_patch
+from webshop.patches.add_promotional_scheme_limits import execute as run_promotional_scheme_limits_patch
 from webshop.patches.add_rule_limits import execute as run_rule_limits_patch
 from webshop.webshop.discounts.coupon_limits import CouponNotEligibleError, rule_uses
 from webshop.webshop.discounts.fields import CHEAPEST_FIRST, DEAREST_FIRST, EACH_LINE
@@ -251,6 +252,95 @@ class TestRuleEligibility(FrappeTestCase):
 			"Custom Field", {"dt": "Pricing Rule", "fieldname": "maximum_use_per_customer"}, "depends_on"
 		)
 		self.assertFalse(depends_on)
+
+
+def make_scheme(**fields):
+	"""An automatic Promotional Scheme for _Test Company: 10% off 1 to 9 units of _Test Item, 20% off 10 or more."""
+	return frappe.get_doc(
+		{
+			"doctype": "Promotional Scheme",
+			"name": "_Test Rule Limits Scheme",
+			"apply_on": "Item Code",
+			"items": [{"item_code": ITEM}],
+			"selling": 1,
+			"company": "_Test Company",
+			"currency": "INR",
+			"price_discount_slabs": [
+				{"rule_description": "10%", "min_qty": 1, "max_qty": 9, "discount_percentage": 10},
+				{"rule_description": "20%", "min_qty": 10, "discount_percentage": 20},
+			],
+			**fields,
+		}
+	).insert()
+
+
+def scheme_rules(scheme):
+	return [
+		frappe.get_doc("Pricing Rule", name)
+		for name in frappe.get_all("Pricing Rule", filters={"promotional_scheme": scheme.name}, pluck="name")
+	]
+
+
+class TestSchemeLimits(FrappeTestCase):
+	"""Issue #5: a Promotional Scheme's eligibility and per-customer limit, on the rules it makes."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_scheme_rules_take_its_limits(self):
+		make_customer(ALICE)
+		scheme = make_scheme(
+			eligible_customers=[{"customer": ALICE}],
+			excluded_customer_groups=[{"customer_group": OTHER_GROUP}],
+			minimum_customer_orders=2,
+			maximum_use_per_customer=3,
+		)
+		rules = scheme_rules(scheme)
+		self.assertEqual(len(rules), 2)
+		for rule in rules:
+			self.assertEqual([row.customer for row in rule.eligible_customers], [ALICE])
+			self.assertEqual([row.customer_group for row in rule.excluded_customer_groups], [OTHER_GROUP])
+			self.assertEqual((rule.minimum_customer_orders, rule.maximum_use_per_customer), (2, 3))
+		scheme.reload()
+		scheme.eligible_customers = []
+		scheme.maximum_use_per_customer = 0
+		scheme.save()
+		for rule in scheme_rules(scheme):
+			self.assertEqual((rule.eligible_customers, rule.maximum_use_per_customer), ([], 0))
+			self.assertEqual(rule.minimum_customer_orders, 2)
+
+	def test_scheme_eligibility(self):
+		make_customer(ALICE)
+		make_scheme(eligible_customers=[{"customer": ALICE}])
+		self.assertEqual(order([line(ITEM, 5, 100)], customer=ALICE).net_total, 450)
+		self.assertEqual(order([line(ITEM, 5, 100)]).net_total, 500, "not for another customer")
+
+	def test_scheme_limit_counts_any_of_its_rules(self):
+		make_customer(ALICE)
+		scheme = make_scheme(maximum_use_per_customer=1)
+		self.assertEqual(order([line(ITEM, 5, 100)], customer=ALICE, submit=True).net_total, 450)
+		bigger = order(customer=ALICE, submit=True)
+		self.assertEqual(bigger.net_total, 1000, "the other slab's rule shares the scheme's one use")
+		for rule in scheme_rules(scheme):
+			self.assertEqual(rule_uses(ALICE, rule.name), 1)
+		self.assertEqual(order(customer="_Test Customer").net_total, 800, "another customer still has it")
+
+	def test_a_plain_rules_limit_is_its_own(self):
+		make_customer(ALICE)
+		make_scheme(maximum_use_per_customer=1)
+		rule = make_rule(maximum_use_per_customer=1, apply_on="Item Code", items=[{"item_code": OTHER_ITEM}])
+		order([line(ITEM, 5, 100)], customer=ALICE, submit=True)
+		self.assertEqual(rule_uses(ALICE, rule.name), 0)
+		self.assertEqual(order([line(OTHER_ITEM, 2, 50)], customer=ALICE).net_total, 90)
+
+	def test_promotional_scheme_limits_patch(self):
+		run_promotional_scheme_limits_patch()
+		fields = frappe.get_all("Custom Field", filters={"dt": "Promotional Scheme"}, pluck="fieldname")
+		for fieldname in ("maximum_use_per_customer", "eligible_customers", "new_customers_only"):
+			self.assertIn(fieldname, fields)
 
 
 class TestRuleAllotment(FrappeTestCase):
