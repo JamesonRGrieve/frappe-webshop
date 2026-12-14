@@ -14,8 +14,9 @@ the free items it gave, or the transaction discount it set. A line may then miss
 would have chosen instead: less off, never more. A Promotional Scheme's eligibility and per-customer limit (issue
 #5) are copied onto the rules it makes (``copy_scheme_limits``); its limit counts documents any of them was applied to.
 
-How much (price discounts only): ``maximum_discounted_qty`` units (the cheapest or dearest first, or so many of each
-line) get the discount; ``spread_discount_amount`` is taken off once, spread across the rule's lines in proportion
+How much: ``maximum_discounted_qty`` units (the cheapest or dearest first, or so many of each line) get the
+discount (issue #6: a transaction percentage rule's discount is its percentage of those units, and a product rule
+gives at most that many free units); ``spread_discount_amount`` is taken off once, spread across the rule's lines in proportion
 to their amounts (at most their amount); ``fixed_price_set_qty`` units (the cheapest or dearest first, once or as
 many sets as there are) cost ``fixed_price_set_price`` together; ``maximum_discount_amount`` caps what the rule takes
 off a document (a transaction rule: its discount). A spread amount or fixed-price sets replace the rule's own
@@ -97,6 +98,8 @@ def enforce(doc):
 			changed = True
 		elif rule.price_or_product_discount == PRICE and has_allotment(rule):
 			changed = allot(rule, rows) or changed
+		elif rule.price_or_product_discount != PRICE and flt(rule.get("maximum_discounted_qty")):
+			changed = cap_free_items(rule, doc) or changed
 	condition = f"`tabPricing Rule`.price_or_product_discount = '{PRICE}'"
 	for name in transaction_rules(doc, condition):
 		rule = frappe.get_cached_doc("Pricing Rule", name)
@@ -112,10 +115,8 @@ def enforce(doc):
 			doc.discount_amount = 0
 			forget(rule, doc)
 			changed = True
-		elif (cap := flt(rule.get("maximum_discount_amount"))) and flt(doc.discount_amount) > cap:
-			doc.additional_discount_percentage = 0
-			doc.discount_amount = cap
-			changed = True
+		else:
+			changed = cap_transaction_discount(rule, doc) or changed
 	if changed:
 		doc.calculate_taxes_and_totals()
 		if doc.get("payment_schedule"):
@@ -319,6 +320,47 @@ def fixed_sets(rule, lines, prices):
 	return spread(off, taken)
 
 
+def cap_transaction_discount(rule, doc):
+	"""Limits the transaction discount ``rule`` gave ``doc``: to its percentage of at most ``maximum_discounted_qty``
+	units (issue #6, Magento's discount quantity on a cart-wide rule: the cheapest or dearest first, or so many of
+	each line, at their rate), then to ``maximum_discount_amount``. Whether it changed."""
+	allowed = flt(doc.discount_amount)
+	if flt(rule.get("maximum_discounted_qty")):
+		lines = [row for row in doc.get("items") or [] if not row.get("is_free_item") and flt(row.qty) > 0]
+		prices = [flt(row.rate) for row in lines]
+		counted = discounted_units(rule, lines, prices)
+		base = sum(price * units for price, units in zip(prices, counted, strict=True))
+		allowed = min(allowed, flt(rule.discount_percentage) * base / 100)
+	if cap := flt(rule.get("maximum_discount_amount")):
+		allowed = min(allowed, cap)
+	allowed = round_down(allowed, doc.precision("discount_amount"))
+	if allowed >= flt(doc.discount_amount, doc.precision("discount_amount")):
+		return False
+	doc.additional_discount_percentage = 0
+	doc.discount_amount = allowed
+	return True
+
+
+def cap_free_items(rule, doc):
+	"""A product (buy X, get Y) ``rule`` gives at most ``maximum_discounted_qty`` free units (issue #6): its free
+	lines are cut, in order, to that many together. Whether any changed."""
+	left = flt(rule.maximum_discounted_qty)
+	changed = False
+	for row in list(doc.get("items") or []):
+		if not (row.get("is_free_item") and rule.name in get_applied_pricing_rules(row.get("pricing_rules"))):
+			continue
+		keep = min(flt(row.qty), left)
+		left -= keep
+		if keep <= 0:
+			doc.remove(row)
+			changed = True
+		elif keep < flt(row.qty):
+			row.qty = keep
+			row.stock_qty = keep * (flt(row.get("conversion_factor")) or 1)
+			changed = True
+	return changed
+
+
 def capped(given, cap):
 	"""``given`` scaled down to at most ``cap`` together (0: no cap)."""
 	total = sum(given)
@@ -355,10 +397,21 @@ def validate_pricing_rule(doc):
 		throw(_("An automatic rule that sets the rate can't be taken back off a line: no eligibility on it."))
 	if not has_allotment(doc):
 		return
-	if doc.price_or_product_discount != PRICE or doc.rate_or_discount == "Rate":
+	if doc.price_or_product_discount != PRICE:
+		# A product rule's discounted quantity caps its free units (issue #6); nothing else limits it.
+		if flt(doc.get("maximum_discount_amount")) or any(
+			doc.get(field) for field in ITEM_LIMITS if field != "maximum_discounted_qty"
+		):
+			throw(_("A free-item rule is limited only by its discounted quantity: at most so many free units."))
+		doc.discounted_qty_order = None
+		return
+	if doc.rate_or_discount == "Rate":
 		throw(_("Discount limits limit a discount percentage or amount."))
-	if doc.apply_on == "Transaction" and any(doc.get(field) for field in ITEM_LIMITS):
-		throw(_("A spread amount, a discounted quantity or fixed-price sets need a rule on items."))
+	if doc.apply_on == "Transaction":
+		if flt(doc.get("spread_discount_amount")) or flt(doc.get("fixed_price_set_qty")):
+			throw(_("A spread amount or fixed-price sets need a rule on items."))
+		if flt(doc.get("maximum_discounted_qty")) and doc.rate_or_discount != "Discount Percentage":
+			throw(_("A transaction rule's discounted quantity limits a discount percentage."))
 	if flt(doc.get("spread_discount_amount")) or flt(doc.get("fixed_price_set_qty")):
 		# They replace the rule's discount, which ERPNext would take off each unit first.
 		doc.discount_percentage = doc.discount_amount = 0

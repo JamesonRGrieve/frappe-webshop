@@ -13,11 +13,13 @@ from frappe.tests.utils import FrappeTestCase
 from webshop.patches.add_automatic_rule_limits import execute as run_automatic_rule_limits_patch
 from webshop.patches.add_promotional_scheme_limits import execute as run_promotional_scheme_limits_patch
 from webshop.patches.add_rule_limits import execute as run_rule_limits_patch
+from webshop.patches.cap_discounted_qty_on_every_rule import execute as run_discounted_qty_patch
 from webshop.webshop.discounts.coupon_limits import CouponNotEligibleError, rule_uses
 from webshop.webshop.discounts.fields import CHEAPEST_FIRST, DEAREST_FIRST, EACH_LINE
 from webshop.webshop.discounts.rule_limits import (
 	allot,
 	automatic_limit,
+	cap_free_items,
 	capped,
 	enforce,
 	gave,
@@ -376,6 +378,48 @@ class TestRuleAllotment(FrappeTestCase):
 		rule.save()
 		self.assertEqual(unit_discounts(order(TWO_LINES)), [5, 2.5])
 
+	def test_discounted_quantity_on_a_transaction_rule(self):
+		# Issue #6: 10% of at most 2 units: the dearest (2 x 100), the cheapest (2 x 50), or 2 of each line.
+		rule = make_rule(
+			apply_on="Transaction", items=[], maximum_discounted_qty=2, discounted_qty_order=DEAREST_FIRST
+		)
+		for units, off in ((DEAREST_FIRST, 20), (CHEAPEST_FIRST, 10), (EACH_LINE, 30)):
+			rule.discounted_qty_order = units
+			rule.save()
+			so = order(TWO_LINES)
+			self.assertEqual((so.discount_amount, so.grand_total), (off, 300 - off), units)
+
+	def test_discounted_quantity_on_a_free_item_rule(self):
+		# Issue #6: buy 1, get 1 free (recursive: one per unit bought) gives at most 3 free units.
+		rule = make_rule(
+			price_or_product_discount="Product",
+			same_item=1,
+			free_qty=1,
+			is_recursive=1,
+			recurse_for=1,
+			discount_percentage=0,
+			maximum_discounted_qty=3,
+			discounted_qty_order=CHEAPEST_FIRST,
+		)
+		so = order([line(ITEM, 5, 100)])
+		free = [row for row in so.items if row.is_free_item]
+		self.assertEqual(sum(row.qty for row in free), 3)
+		self.assertIsNone(rule.discounted_qty_order, "no unit order on a free-item rule")
+
+	def test_cap_free_items_drops_lines_past_the_cap(self):
+		rule = frappe._dict(name="_T-Free", maximum_discounted_qty=2)
+		applied = '["_T-Free"]'
+		doc = LinesDoc(
+			items=[
+				frappe._dict(qty=2, is_free_item=1, pricing_rules=applied, conversion_factor=1),
+				frappe._dict(qty=1, is_free_item=1, pricing_rules=applied),
+				frappe._dict(qty=4, pricing_rules=applied),
+			]
+		)
+		self.assertTrue(cap_free_items(rule, doc))
+		self.assertEqual([row.qty for row in doc["items"]], [2, 4])
+		self.assertFalse(cap_free_items(rule, doc))
+
 	def test_spread_amount(self):
 		rule = make_rule(rate_or_discount="Discount Amount", discount_amount=30, spread_discount_amount=30)
 		self.assertEqual((rule.discount_amount, rule.discount_percentage), (0, 0), "it replaces the rule's")
@@ -444,8 +488,17 @@ class TestRuleAllotment(FrappeTestCase):
 			{
 				"apply_on": "Transaction",
 				"items": [],
+				"rate_or_discount": "Discount Amount",
+				"discount_amount": 10,
 				"maximum_discounted_qty": 2,
 				"discounted_qty_order": EACH_LINE,
+			},
+			{"apply_on": "Transaction", "items": [], "fixed_price_set_qty": 2},
+			{
+				"price_or_product_discount": "Product",
+				"free_item": ITEM,
+				"free_qty": 1,
+				"maximum_discount_amount": 5,
 			},
 			{"fixed_price_set_qty": 3, "fixed_price_set_price": 10},
 			{
@@ -470,6 +523,15 @@ class TestRuleAllotment(FrappeTestCase):
 	def test_patch_is_idempotent(self):
 		run_rule_limits_patch()
 		run_rule_limits_patch()
+		run_discounted_qty_patch()
+		self.assertEqual(
+			frappe.db.get_value(
+				"Custom Field", {"dt": "Pricing Rule", "fieldname": "maximum_discounted_qty"}, "depends_on"
+			)
+			or "",
+			"",
+			"shown on every rule (issue #6)",
+		)
 		meta = frappe.get_meta("Pricing Rule")
 		for field in ("eligible_customer_groups", "maximum_discount_amount", "fixed_price_set_qty"):
 			self.assertTrue(meta.has_field(field), field)

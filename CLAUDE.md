@@ -90,7 +90,9 @@ stores per site**.
     scheme's rules was applied to (`coupon_limits.limit_rules`; the Promotional Scheme locked on submit) —
     and discount limits on price rules: `maximum_discount_amount` (all its lines together, or its transaction
     discount), `spread_discount_amount` (once, across its lines by amount), `maximum_discounted_qty` +
-    `discounted_qty_order` (Cheapest First | Dearest First | Each Line), `fixed_price_set_qty|price|order|
+    `discounted_qty_order` (Cheapest First | Dearest First | Each Line; issue #6, patch
+    `cap_discounted_qty_on_every_rule`: on a transaction percentage rule the discount is its percentage of those units,
+    `cap_transaction_discount`; on a free-item rule at most that many free units, `cap_free_items`), `fixed_price_set_qty|price|order|
     repeat`. A spread amount or sets zero the rule's own discount (ERPNext takes it off each unit and refuses a
     negative total before the hook runs). Enforced on `validate` of Quotation, Sales Order and Sales Invoice
     after ERPNext's pricing (which re-prices on every validate): an ineligible coupon rule refuses the code

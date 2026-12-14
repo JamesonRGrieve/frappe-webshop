@@ -11,5 +11,6 @@ webshop.patches.add_discount_limits
 webshop.patches.add_rule_limits
 webshop.patches.add_automatic_rule_limits
 webshop.patches.add_promotional_scheme_limits
+webshop.patches.cap_discounted_qty_on_every_rule
 webshop.patches.add_catalog_mode
 webshop.patches.add_preorders

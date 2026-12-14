@@ -205,7 +205,8 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 		"label": "Discount Limits",
 		"insert_after": "shipping_discount_items",
 		"collapsible": 1,
-		"depends_on": "eval:doc.price_or_product_discount == 'Price'",
+		# A product rule's discounted quantity caps its free units too (issue #6); empty clears the old condition.
+		"depends_on": "",
 	},
 	{
 		"fieldname": "maximum_discount_amount",
@@ -214,6 +215,7 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 		"options": "currency",
 		"insert_after": "webshop_limits_section",
 		"non_negative": 1,
+		"depends_on": "eval:doc.price_or_product_discount == 'Price'",
 		"description": "At most this much off a document, all its lines together (a transaction rule: off the "
 		"document). 0: no cap.",
 	},
@@ -224,7 +226,7 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 		"options": "currency",
 		"insert_after": "maximum_discount_amount",
 		"non_negative": 1,
-		"depends_on": "eval:doc.apply_on != 'Transaction'",
+		"depends_on": "eval:doc.price_or_product_discount == 'Price' && doc.apply_on != 'Transaction'",
 		"description": "This much off once per document, spread across the lines the rule applies to in "
 		"proportion to their amounts (at most their amount), instead of the rule's discount off each unit. "
 		"0: none.",
@@ -235,8 +237,10 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 		"label": "Maximum Discounted Quantity",
 		"insert_after": "spread_discount_amount",
 		"non_negative": 1,
-		"depends_on": "eval:doc.apply_on != 'Transaction'",
-		"description": "At most this many units get the discount. 0: every unit.",
+		# Every rule (issue #6): a transaction percentage rule, and a product rule's free units, too.
+		"depends_on": "",
+		"description": "At most this many units get the discount (a transaction rule: its percentage of them; a "
+		"free-item rule: at most this many free units). 0: every unit.",
 	},
 	{
 		"fieldname": "discounted_qty_order",
@@ -244,7 +248,7 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 		"label": "Discounted Units",
 		"options": "\n" + "\n".join((*UNIT_ORDERS, EACH_LINE)),
 		"insert_after": "maximum_discounted_qty",
-		"depends_on": "maximum_discounted_qty",
+		"depends_on": "eval:doc.maximum_discounted_qty && doc.price_or_product_discount == 'Price'",
 		"description": "Which units: the cheapest or dearest first (all lines together), or at most that many of "
 		"each line.",
 	},
@@ -259,7 +263,7 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 		"label": "Fixed Price Set Quantity",
 		"insert_after": "webshop_limits_column",
 		"non_negative": 1,
-		"depends_on": "eval:doc.apply_on != 'Transaction'",
+		"depends_on": "eval:doc.price_or_product_discount == 'Price' && doc.apply_on != 'Transaction'",
 		"description": 'So many units of the rule\'s items together for the Fixed Price Set Price ("3 for 10"), '
 		"instead of the rule's discount. 0: no set.",
 	},
