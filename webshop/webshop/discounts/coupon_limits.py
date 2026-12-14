@@ -8,11 +8,12 @@ addresses; with both lists set, both must hold.
 
 ``maximum_use_per_customer`` on the Coupon Code limits each customer's uses of that code; on its Pricing Rule, each
 customer's uses of all the rule's codes together. A use is a submitted Sales Order, or a submitted Sales Invoice
-not made from an order with a code of the same limit (that use is the order's); cancelled documents and returns
-don't count.
+or POS Invoice not made from an order with a code of the same limit (that use is the order's); cancelled documents
+and returns don't count. A consolidated Sales Invoice (POS closing merges the shift's POS Invoices into one, copying
+the last one's code) is neither checked nor counted: its POS Invoices already were.
 
 Enforced whenever a Quotation (the webshop cart's included, so a cart can't take a code its customer may not use),
-Sales Order or Sales Invoice with a code is validated. A document without a customer (a Quotation to a Lead) can't
+Sales Order, Sales Invoice or POS Invoice with a code is validated. A document without a customer (a Quotation to a Lead) can't
 use a limited code. On submit the limit's record is locked before counting, so two submissions can't both take a
 customer's last use."""
 
@@ -21,7 +22,8 @@ import re
 import frappe
 from frappe import _
 
-USE_DOCTYPES = ("Sales Order", "Sales Invoice")
+USE_DOCTYPES = ("Sales Order", "Sales Invoice", "POS Invoice")
+INVOICE_DOCTYPES = ("Sales Invoice", "POS Invoice")
 
 
 class CouponNotEligibleError(frappe.ValidationError):
@@ -33,8 +35,8 @@ class CouponLimitReachedError(frappe.ValidationError):
 
 
 def enforce(doc):
-	"""Throws unless ``doc`` (a Quotation, Sales Order or Sales Invoice) may use its coupon code."""
-	if not doc.get("coupon_code") or doc.get("is_return"):
+	"""Throws unless ``doc`` (a Quotation, Sales Order, Sales Invoice or POS Invoice) may use its coupon code."""
+	if not doc.get("coupon_code") or doc.get("is_return") or doc.get("is_consolidated"):
 		return
 	coupon = frappe.get_doc("Coupon Code", doc.coupon_code)
 	customer = document_customer(doc)
@@ -118,13 +120,13 @@ def check_limit(doc, customer, limit, holder, codes):
 
 
 def made_from_order_with(doc, codes):
-	"""Whether ``doc`` is a Sales Invoice made from a submitted Sales Order with one of ``codes``."""
+	"""Whether ``doc`` is a Sales or POS Invoice made from a submitted Sales Order with one of ``codes``."""
 	return bool(source_orders(doc, codes))
 
 
 def source_orders(doc, codes=None):
-	"""The submitted Sales Orders (with one of ``codes``; None: any) a Sales Invoice ``doc`` was made from."""
-	if doc.doctype != "Sales Invoice":
+	"""The submitted Sales Orders (with one of ``codes``; None: any) a Sales or POS Invoice ``doc`` was made from."""
+	if doc.doctype not in INVOICE_DOCTYPES:
 		return set()
 	orders = {item.sales_order for item in doc.get("items") or [] if item.get("sales_order")}
 	return orders_with(orders, codes) if orders else set()
@@ -140,30 +142,36 @@ def orders_with(orders, codes):
 
 def customer_uses(customer, codes, exclude=None):
 	"""How many times ``customer`` has used any of ``codes`` (None: how many orders they have placed): their
-	submitted Sales Orders with one, and their submitted Sales Invoices (not returns) with one not made from such
-	an order. ``exclude`` (the document being validated) is never counted."""
+	submitted Sales Orders with one, and their submitted Sales and POS Invoices (not returns, not consolidated) with
+	one not made from such an order. ``exclude`` (the document being validated) is never counted."""
 	found = {}
 	for doctype in USE_DOCTYPES:
 		filters = {"docstatus": 1, "customer": customer}
 		if codes is not None:
 			filters["coupon_code"] = ["in", codes]
-		if doctype == "Sales Invoice":
+		if doctype in INVOICE_DOCTYPES:
 			filters["is_return"] = 0
+		if doctype == "Sales Invoice":
+			filters["is_consolidated"] = 0
 		if exclude is not None and exclude.doctype == doctype and not exclude.is_new():
 			filters["name"] = ["!=", exclude.name]
 		found[doctype] = frappe.get_all(doctype, filters=filters, pluck="name")
-
-	invoices = found["Sales Invoice"]
-	if invoices:
-		lines = frappe.get_all(
-			"Sales Invoice Item",
-			filters={"parent": ["in", invoices], "parenttype": "Sales Invoice", "sales_order": ["is", "set"]},
-			fields=["parent", "sales_order"],
-		)
-		counted = orders_with({line.sales_order for line in lines}, codes)
-		of_orders = {line.parent for line in lines if line.sales_order in counted}
-		invoices = [invoice for invoice in invoices if invoice not in of_orders]
+	invoices = [name for kind in INVOICE_DOCTYPES for name in not_of_orders(kind, found[kind], codes)]
 	return len(found["Sales Order"]) + len(invoices)
+
+
+def not_of_orders(doctype, invoices, codes):
+	"""Of ``invoices`` (of ``doctype``), those not made from a submitted Sales Order with one of ``codes``."""
+	if not invoices:
+		return invoices
+	lines = frappe.get_all(
+		f"{doctype} Item",
+		filters={"parent": ["in", invoices], "parenttype": doctype, "sales_order": ["is", "set"]},
+		fields=["parent", "sales_order"],
+	)
+	counted = orders_with({line.sales_order for line in lines}, codes)
+	of_orders = {line.parent for line in lines if line.sales_order in counted}
+	return [invoice for invoice in invoices if invoice not in of_orders]
 
 
 def validate_coupon_code(doc):

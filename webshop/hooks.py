@@ -83,6 +83,12 @@ doc_events = {
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
 		],
 	},
+	# fork (discount limits): coupon eligibility and per-customer limits on POS sales too (issue #3)
+	"POS Invoice": {
+		"validate": [
+			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
+		],
+	},
 	"Pricing Rule": {
 		"validate": ["webshop.webshop.crud_events.pricing_rule.validate_discount_limits.execute"],
 	},

@@ -10,6 +10,7 @@ from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_orde
 from frappe.tests.utils import FrappeTestCase
 
 from webshop.patches.add_discount_limits import execute as run_discount_limits_patch
+from webshop.webshop.crud_events.sales_document import enforce_coupon_limits
 from webshop.webshop.discounts.coupon_limits import (
 	CouponLimitReachedError,
 	CouponNotEligibleError,
@@ -81,6 +82,44 @@ def order(customer, code, submit=True, **fields):
 	if submit:
 		so.submit()
 	return so
+
+
+def stored(doctype, customer, code, sales_order=None, **fields):
+	"""A submitted ``doctype`` (POS Invoice, or a consolidated Sales Invoice) as its stored row, written without its
+	controller: counting reads only these fields, and a real POS sale needs an open POS shift and stock."""
+	doc = frappe.get_doc(
+		{
+			"doctype": doctype,
+			"name": frappe.generate_hash(length=10),
+			"docstatus": 1,
+			"company": "_Test Company",
+			"customer": customer,
+			"coupon_code": code,
+			"is_return": 0,
+			**fields,
+		}
+	)
+	doc.db_insert()
+	if sales_order:
+		row = frappe.get_doc(
+			{
+				"doctype": f"{doctype} Item",
+				"name": frappe.generate_hash(length=10),
+				"parent": doc.name,
+				"parenttype": doctype,
+				"parentfield": "items",
+				"sales_order": sales_order,
+			}
+		)
+		row.db_insert()
+	return doc
+
+
+def pos_invoice(customer, code):
+	"""An unsaved POS Invoice, as its ``validate`` hook sees it."""
+	doc = frappe.new_doc("POS Invoice")
+	doc.update({"company": "_Test Company", "customer": customer, "coupon_code": code})
+	return doc
 
 
 def invoice(customer, code, submit=True):
@@ -202,6 +241,49 @@ class TestCouponLimits(FrappeTestCase):
 		credit.insert()
 		credit.submit()
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
+
+	# POS Invoices (issue #3)
+	def test_pos_invoice_is_a_use(self):
+		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
+		stored("POS Invoice", ALICE, "_TONCE")
+		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
+		with self.assertRaises(CouponLimitReachedError):
+			order(ALICE, "_TONCE", submit=False)
+
+	def test_pos_invoice_is_checked(self):
+		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
+		order(ALICE, "_TONCE")
+		with self.assertRaises(CouponLimitReachedError):
+			enforce_coupon_limits.execute(pos_invoice(ALICE, "_TONCE"))
+		make_code("_TFORALICE", self.rule, eligible_customers=[{"customer": ALICE}])
+		with self.assertRaises(CouponNotEligibleError):
+			enforce_coupon_limits.execute(pos_invoice(BOB, "_TFORALICE"))
+
+	def test_pos_invoice_hook_is_registered(self):
+		self.assertIn(
+			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
+			frappe.get_hooks("doc_events")["POS Invoice"]["validate"],
+		)
+
+	def test_pos_return_is_not_a_use(self):
+		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
+		stored("POS Invoice", ALICE, "_TONCE", is_return=1)
+		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 0)
+
+	def test_pos_invoice_of_an_order_is_the_orders_use(self):
+		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
+		so = order(ALICE, "_TONCE")
+		stored("POS Invoice", ALICE, "_TONCE", sales_order=so.name)
+		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
+
+	def test_consolidated_invoice_is_neither_a_use_nor_checked(self):
+		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
+		stored("POS Invoice", ALICE, "_TONCE")
+		stored("Sales Invoice", ALICE, "_TONCE", is_consolidated=1)
+		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
+		consolidated = frappe.new_doc("Sales Invoice")
+		consolidated.update({"customer": ALICE, "coupon_code": "_TONCE", "is_consolidated": 1})
+		enforce_coupon_limits.execute(consolidated)
 
 	def test_rule_limit_counts_every_code(self):
 		rule = make_rule(title="_Test Rule Wide Limit", maximum_use_per_customer=1)

@@ -60,8 +60,10 @@ stores per site**.
     matched against the document's `contact_email` and its customer's `email_id`; both lists set → both
     must hold) and `maximum_use_per_customer`; Pricing Rule `maximum_use_per_customer` (coupon-based rules
     only: all the rule's codes together). A use = a submitted Sales Order, or a submitted Sales Invoice
-    (not a return) not made from a submitted order with a code of the same limit; cancelled documents
-    don't count. Enforced on `validate` of Quotation (the cart's too), Sales Order and Sales Invoice; on
+    or POS Invoice (not a return) not made from a submitted order with a code of the same limit; cancelled
+    documents don't count. A consolidated Sales Invoice (POS closing copies the last POS Invoice's code onto
+    it) is neither checked nor counted. Enforced on `validate` of Quotation (the cart's too), Sales Order,
+    Sales Invoice and POS Invoice (issue #3); on
     submit the Coupon Code / Pricing Rule row is locked (`for_update`) before counting. No customer (a
     Quotation to a Lead) + a limit → refused.
   - `shipping`: Pricing Rule `shipping_discount` (Free Shipping | Percentage | Amount),
