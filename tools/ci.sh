@@ -97,7 +97,7 @@ KNOWN_UPSTREAM_FAILURES=()
 # every line of a file the fork added and the added or changed lines of an upstream file it modified (tools/ratchet.py,
 # fork mode). It moves only in the commit that merges upstream, to the new merge-base. The workflow's checkout fetches
 # the whole history so the base is there.
-FORK_BASE=5ba16567c03405aa9f28fa7c58410eb02074c6c3
+FORK_BASE=5d14c61f4a771587ebdc0b6a1fec2c8921cf60bf
 # --------------------------------------------------------------------------------------------------------------------
 BENCH_DIR=/home/frappe/frappe-bench
 DB_ROOT_PASSWORD=ci-root
