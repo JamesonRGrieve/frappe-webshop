@@ -184,15 +184,18 @@ def orders_with_rule(orders, rule):
 
 
 def counted_uses(customer, match, counted, exclude):
-	"""``customer``'s submitted Sales Orders, and Sales and POS Invoices (not returns, not consolidated) not made from
-	an order ``counted`` keeps, among those ``match(doctype)`` filters to (None: none of that doctype)."""
+	"""``customer``'s (None: every customer's) submitted Sales Orders, and Sales and POS Invoices (not returns, not
+	consolidated) not made from an order ``counted`` keeps, among those ``match(doctype)`` filters to (None: none of
+	that doctype)."""
 	found = {}
 	for doctype in USE_DOCTYPES:
 		filters = match(doctype)
 		if filters is None:
 			found[doctype] = []
 			continue
-		filters = {**filters, "docstatus": 1, "customer": customer}
+		filters = {**filters, "docstatus": 1}
+		if customer is not None:  # None: every customer's (a shared use limit, issue #1)
+			filters["customer"] = customer
 		if doctype in INVOICE_DOCTYPES:
 			filters["is_return"] = 0
 		if doctype == "Sales Invoice":

@@ -120,6 +120,16 @@ stores per site**.
   `tracking_url`, status). For emails, Jinja method `webshop_shipments(doctype, name)`: in a Notification,
   `{% set shipments = webshop_shipments(doc.doctype, doc.name) %}{% include "webshop/templates/includes/order/shipments.html" %}`.
 
+- **Discount conditions** (`discounts/rule_conditions.py`, issue #1; patch `add_discount_conditions`, child doctypes
+  `Webshop Discount Item` and `Webshop Discount Schedule`): Pricing Rule `shared_use_limit` (every customer together,
+  `customer_uses(None, …)` / `rule_uses(None, …)`), `discount_schedule` (weekday + hours on the document's date; dated
+  today, the current time), `required_shipping_rules` / `required_shipping_zones`, `exclusive_discount` (only the
+  highest-priority exclusive rule stays), `stop_further_rules` (lower-priority rules go), `excluded_items` (items with
+  variants, item groups with subgroups; a transaction rule's discount is then of the other lines). Run by
+  `crud_events/sales_document/enforce_rule_limits` before `rule_limits`. A coupon rule failing one refuses the code;
+  an automatic one is taken off. Not enforced (stays held in the importer): "excluded sale items", groups beside a
+  rule's items, and conditions the source gives only as its own text.
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |

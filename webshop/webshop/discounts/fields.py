@@ -297,6 +297,83 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 ]
 
 
+# Issue #1: when and with what a rule applies beyond ERPNext's own conditions (``rule_conditions``).
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+PRICING_RULE_CONDITION_FIELDS = [
+	{
+		"fieldname": "webshop_conditions_section",
+		"fieldtype": "Section Break",
+		"label": "Discount Conditions",
+		"insert_after": "fixed_price_set_repeat",
+		"collapsible": 1,
+		"depends_on": "selling",
+	},
+	{
+		"fieldname": "shared_use_limit",
+		"fieldtype": "Int",
+		"label": "Shared Use Limit",
+		"insert_after": "webshop_conditions_section",
+		"non_negative": 1,
+		"description": "How many times the rule may be had altogether, by every customer: with coupon codes, uses of "
+		"any of its codes; without, documents it was applied to. 0: no limit. " + PER_CUSTOMER_DESCRIPTION,
+	},
+	{
+		"fieldname": "exclusive_discount",
+		"fieldtype": "Check",
+		"label": "Not Combined with Other Discounts",
+		"insert_after": "shared_use_limit",
+		"description": "When it applies, no other rule does on the document (of several such, the one of highest "
+		"priority).",
+	},
+	{
+		"fieldname": "stop_further_rules",
+		"fieldtype": "Check",
+		"label": "Discard Lower-Priority Rules",
+		"insert_after": "exclusive_discount",
+		"description": "When it applies, rules of lower priority don't, on the whole document.",
+	},
+	{
+		"fieldname": "excluded_items",
+		"fieldtype": "Table",
+		"label": "Excluded Items",
+		"options": "Webshop Discount Item",
+		"insert_after": "stop_further_rules",
+		"description": "Never these items (a template: its variants too) or item groups (with the groups under "
+		"them). A transaction rule's discount is then of the other lines only.",
+	},
+	{
+		"fieldname": "webshop_conditions_column",
+		"fieldtype": "Column Break",
+		"insert_after": "excluded_items",
+	},
+	{
+		"fieldname": "discount_schedule",
+		"fieldtype": "Table",
+		"label": "Schedule",
+		"options": "Webshop Discount Schedule",
+		"insert_after": "webshop_conditions_column",
+		"description": "Only in these windows, on the document's date (and, dated today, at the current time). "
+		"Empty: always.",
+	},
+	{
+		"fieldname": "required_shipping_rules",
+		"fieldtype": "Table MultiSelect",
+		"label": "Only with Shipping Rules",
+		"options": "Webshop Shipping Discount Rule",
+		"insert_after": "discount_schedule",
+		"description": "Only on a document shipped by one of these. Empty: any or none.",
+	},
+	{
+		"fieldname": "required_shipping_zones",
+		"fieldtype": "Table",
+		"label": "Only to Shipping Zones",
+		"options": "Webshop Shipping Discount Zone",
+		"insert_after": "required_shipping_rules",
+		"description": "Only on a document shipped to one of these (its shipping address). Empty: anywhere.",
+	},
+]
+
+
 # Issue #5: a Promotional Scheme's eligibility and per-customer limit, copied onto the Pricing Rules it makes
 # (rule_limits.copy_scheme_limits); the limit counts the scheme's uses, any of its rules.
 PROMOTIONAL_SCHEME_FIELDS = [
@@ -315,14 +392,15 @@ PROMOTIONAL_SCHEME_FIELDS = [
 
 def add_discount_limit_fields():
 	"""Coupon Code's per-customer limit and eligibility, Pricing Rule's per-customer limit, shipping discount (card
-	405), eligibility and discount limits (card 407), and Promotional Scheme's eligibility and per-customer limit
+	405), eligibility and discount limits (card 407), conditions (issue #1), and Promotional Scheme's eligibility and per-customer limit
 	(issue #5) (install + patches; idempotent)."""
 	create_custom_fields(
 		{
 			"Coupon Code": COUPON_CODE_FIELDS,
 			"Pricing Rule": PRICING_RULE_FIELDS
 			+ PRICING_RULE_ELIGIBILITY_FIELDS
-			+ PRICING_RULE_ALLOTMENT_FIELDS,
+			+ PRICING_RULE_ALLOTMENT_FIELDS
+			+ PRICING_RULE_CONDITION_FIELDS,
 			"Promotional Scheme": PROMOTIONAL_SCHEME_FIELDS,
 		},
 		update=True,
