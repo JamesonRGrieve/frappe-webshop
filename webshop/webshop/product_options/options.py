@@ -23,6 +23,7 @@ import re
 import frappe
 from frappe import _
 from frappe.utils import cint, cstr, escape_html, flt, getdate
+from webshop.webshop.composites.fields import is_upstream_line
 from webshop.webshop.product_options.fields import BASE_RATE, OPTIONS, OPTIONS_RATE, PRODUCT_OPTIONS
 from webshop.webshop.shopping_cart import cart
 
@@ -227,7 +228,7 @@ def add_to_cart_with_options(item_code: str, qty: float = 1, options: str | dict
 		frappe.throw(_("Options must be given by option name."))
 	choices = choose(item_code, chosen)
 	quotation = cart._get_cart_quotation()
-	rows = quotation.get("items", {"item_code": item_code})
+	rows = [row for row in quotation.get("items", {"item_code": item_code}) if is_upstream_line(row)]
 	if rows:
 		row = rows[0]
 	else:

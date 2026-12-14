@@ -1,0 +1,17 @@
+{
+ "creation": "2026-12-14 12:00:00.000000",
+ "custom_format": 1,
+ "disabled": 0,
+ "doc_type": "Sales Invoice",
+ "docstatus": 0,
+ "doctype": "Print Format",
+ "html": "{% include \"webshop/templates/print/grouped_order.html\" %}",
+ "idx": 0,
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Webshop",
+ "name": "Webshop Grouped Sales Invoice",
+ "owner": "Administrator",
+ "print_format_type": "Jinja",
+ "standard": "Yes"
+}

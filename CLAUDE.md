@@ -169,6 +169,20 @@ stores per site**.
   them back if a fixed-rate pricing rule replaced it; a cart line of an item with a required option needs it. A line
   with options is priced from its price list rate (a typed rate is recalculated).
 
+- **Composite products** (`webshop/webshop/composites/`, issue #10; patch `add_composites`; child doctype `Webshop
+  Composite Choice` = Website Item `composite_choices`: slot, item, qty per product, required). Not Product Bundles:
+  ERPNext's `make_packing_list` rebuilds `packed_items` from the bundle on every validate (Quotation, Sales Order,
+  Delivery Note), so per-order picks wouldn't survive a save (FDM ruling (c), 2026-12-14). Each picked part is its own
+  selling line at its own price (a Website Item the store sells), tied by `webshop_composite_id` +
+  `webshop_composite_item` + `webshop_composite_unit_qty`; stock, Delivery Notes and Pick Lists work natively. The
+  product page (`templates/includes/composite.html`, Jinja `webshop_composite_slots`; `public/js/composites.js`)
+  posts `composite.add_composite_to_cart`; the cart row (`includes/cart/composite_row.html`) sets the quantity or
+  removes it with `update_composite`. `keep_groups_whole` (before_validate) drops the rest of a group a draft lost a
+  line of; `refuse_bare_composites` keeps the composite's own Item out of the cart; upstream `update_cart` leaves
+  composite lines alone (`composites.fields.is_upstream_line`, marked lines). The cart, the order page
+  (`includes/order/composite_line.html`) and the "Webshop Grouped Quotation / Sales Order / Sales Invoice" print
+  formats (`templates/print/grouped_order.html`) show a composite as one row (`webshop_composite_group`).
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |

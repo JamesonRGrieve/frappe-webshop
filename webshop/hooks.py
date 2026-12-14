@@ -30,6 +30,9 @@ jinja = {
 		"webshop.webshop.returns.returns.webshop_returns",
 		# fork (product options): a product's options, for the product page
 		"webshop.webshop.product_options.options.webshop_product_options",
+		# fork (composites): a composite's slots (product page) and its lines as one row (cart, order, print)
+		"webshop.webshop.composites.composite.webshop_composite_slots",
+		"webshop.webshop.composites.composite.webshop_composite_group",
 	]
 }
 
@@ -83,9 +86,15 @@ doc_events = {
 			"webshop.webshop.catalog_mode.catalog.refuse_catalog_items",
 			# fork (pre-orders): cart lines of items selling as pre-orders are flagged
 			"webshop.webshop.preorders.preorder.flag_preorder_lines",
+			# fork (composites): a composite's own Item isn't sold; its parts are
+			"webshop.webshop.composites.composite.refuse_bare_composites",
 		],
-		# fork (product options): the line's options priced before ERPNext prices it
-		"before_validate": ["webshop.webshop.product_options.options.before_validate"],
+		"before_validate": [
+			# fork (composites): a line of a composite removed takes the rest with it
+			"webshop.webshop.composites.composite.keep_groups_whole",
+			# fork (product options): the line's options priced before ERPNext prices it
+			"webshop.webshop.product_options.options.before_validate",
+		],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits; fork (rule limits): rule eligibility
 	# and discount limits
@@ -95,8 +104,10 @@ doc_events = {
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
 		],
-		# fork (product options): the line's options priced before ERPNext prices it
-		"before_validate": ["webshop.webshop.product_options.options.before_validate"],
+		"before_validate": [
+			"webshop.webshop.composites.composite.keep_groups_whole",  # fork (composites)
+			"webshop.webshop.product_options.options.before_validate",  # fork (product options)
+		],
 	},
 	"Sales Invoice": {
 		"validate": [
@@ -104,8 +115,10 @@ doc_events = {
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
 		],
-		# fork (product options): the line's options priced before ERPNext prices it
-		"before_validate": ["webshop.webshop.product_options.options.before_validate"],
+		"before_validate": [
+			"webshop.webshop.composites.composite.keep_groups_whole",  # fork (composites)
+			"webshop.webshop.product_options.options.before_validate",  # fork (product options)
+		],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits on POS sales too (issue #3)
 	"POS Invoice": {

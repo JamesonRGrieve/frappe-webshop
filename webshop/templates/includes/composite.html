@@ -1,0 +1,27 @@
+{# fork (composite products, issue #10): pick a part per slot; each part becomes its own cart line (composites.js) #}
+{% set composite_slots = webshop_composite_slots(item_code) %}
+{% if composite_slots %}
+<form id="webshop-composite" class="mt-4" data-item-code="{{ item_code }}" novalidate>
+	{% for slot in composite_slots %}
+	<div class="form-group" data-slot="{{ slot.slot }}">
+		<label for="webshop-slot-{{ loop.index }}">{{ slot.slot }}{% if slot.required %} *{% endif %}</label>
+		<select id="webshop-slot-{{ loop.index }}" class="form-control" {% if slot.required %}required{% endif %}>
+			<option value="">{{ _("Choose…") }}</option>
+			{% for choice in slot.choices %}
+			<option value="{{ choice.item_code }}">
+				{{ choice.item_name }}{% if choice.qty != 1 %} × {{ frappe.format(choice.qty, {"fieldtype": "Float"}) }}{% endif %}
+			</option>
+			{% endfor %}
+		</select>
+	</div>
+	{% endfor %}
+	<div class="form-group">
+		<label for="webshop-composite-qty">{{ _("Quantity") }}</label>
+		<input id="webshop-composite-qty" type="number" class="form-control" min="1" step="1" value="1">
+	</div>
+	<div class="webshop-composite-error text-danger small mb-2"></div>
+	<button type="submit" class="btn btn-primary webshop-add-composite">
+		{{ _("Add to Cart") if cart_settings.enable_checkout else _("Add to Quote") }}
+	</button>
+</form>
+{% endif %}

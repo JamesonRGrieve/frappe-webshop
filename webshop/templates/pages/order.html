@@ -105,6 +105,8 @@
 					</span>
 				</div>
 				{% for d in doc.items %}
+				{# fork (composites): a composite's lines show as one row #}
+				{% if d.get("webshop_composite_id") %}{% include "webshop/templates/includes/order/composite_line.html" %}{% else %}
 				<div class="order-items row align-items-center">
 					<span class="order-item-name col-5 pr-0">
 						{{ item_name_and_description(d) }}
@@ -120,6 +122,7 @@
 						{{ d.get_formatted("amount") }}
 					</span>
 				</div>
+				{% endif %}{# fork (composites) #}
 				{% endfor %}
 			</div>
 

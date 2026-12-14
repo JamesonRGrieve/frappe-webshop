@@ -1,0 +1,60 @@
+{
+ "actions": [],
+ "creation": "2026-12-14 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "slot",
+  "item_code",
+  "qty",
+  "required"
+ ],
+ "fields": [
+  {
+   "description": "The part of the product this is a choice for; rows with the same slot are its choices.",
+   "fieldname": "slot",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Slot",
+   "reqd": 1
+  },
+  {
+   "description": "Sold as its own line at its own price; it needs a Website Item the store sells.",
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "description": "Units of it per unit of the product.",
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Quantity",
+   "non_negative": 1
+  },
+  {
+   "default": "0",
+   "description": "The slot must be chosen (one row of the slot saying so is enough).",
+   "fieldname": "required",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Required"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-14 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Webshop",
+ "name": "Webshop Composite Choice",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

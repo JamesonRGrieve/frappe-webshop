@@ -1,0 +1,64 @@
+{# fork (composite products, issue #10): the "Webshop Grouped" print formats (Quotation, Sales Order, Sales Invoice):
+   each composite's lines printed as one row under its name with their sum. #}
+<div class="print-heading">
+	<h2>{{ _(doc.doctype) }}<br><small>{{ doc.name }}</small></h2>
+</div>
+<div class="row">
+	<div class="col-xs-6">
+		<b>{{ doc.customer_name or doc.get("party_name") }}</b><br>
+		{{ doc.get("address_display") or "" }}
+	</div>
+	<div class="col-xs-6 text-right">
+		{{ _("Date") }}: {{ frappe.utils.format_date(doc.get("transaction_date") or doc.get("posting_date")) }}
+	</div>
+</div>
+<table class="table table-bordered" style="margin-top: 15px;">
+	<thead>
+		<tr>
+			<th>{{ _("Item") }}</th>
+			<th class="text-right">{{ _("Quantity") }}</th>
+			<th class="text-right">{{ _("Rate") }}</th>
+			<th class="text-right">{{ _("Amount") }}</th>
+		</tr>
+	</thead>
+	<tbody>
+		{% for d in doc.items %}
+		{% if d.get("webshop_composite_id") %}
+		{% set group = webshop_composite_group(doc, d) %}
+		{% if group %}
+		<tr>
+			<td>
+				<b>{{ group.name }}</b>
+				{% for line in group.lines %}
+				<br><small>{{ line.item_name }}: {{ line.get_formatted("qty") }} × {{ line.get_formatted("rate") }}</small>
+				{% endfor %}
+			</td>
+			<td class="text-right">{{ frappe.format(group.qty, {"fieldtype": "Float"}) }}</td>
+			<td></td>
+			<td class="text-right">{{ group.formatted_amount }}</td>
+		</tr>
+		{% endif %}
+		{% else %}
+		<tr>
+			<td>{{ d.item_name }}</td>
+			<td class="text-right">{{ d.get_formatted("qty") }}</td>
+			<td class="text-right">{{ d.get_formatted("rate") }}</td>
+			<td class="text-right">{{ d.get_formatted("amount") }}</td>
+		</tr>
+		{% endif %}
+		{% endfor %}
+	</tbody>
+</table>
+<table class="table" style="width: 50%; margin-left: auto;">
+	<tr><td>{{ _("Net Total") }}</td><td class="text-right">{{ doc.get_formatted("net_total") }}</td></tr>
+	{% for tax in doc.taxes %}
+	{% if tax.tax_amount %}
+	<tr><td>{{ tax.description }}</td><td class="text-right">{{ tax.get_formatted("tax_amount") }}</td></tr>
+	{% endif %}
+	{% endfor %}
+	{% if doc.discount_amount %}
+	<tr><td>{{ _("Discount") }}</td><td class="text-right">-{{ doc.get_formatted("discount_amount") }}</td></tr>
+	{% endif %}
+	<tr><td><b>{{ _("Grand Total") }}</b></td><td class="text-right"><b>{{ doc.get_formatted("grand_total") }}</b></td></tr>
+</table>
+{% if doc.terms %}<div>{{ doc.terms }}</div>{% endif %}

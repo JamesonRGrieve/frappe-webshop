@@ -19,6 +19,8 @@
 {% endmacro %}
 
 {% for d in doc.items %}
+	{# fork (composites): a composite's lines show as one row #}
+	{% if d.get("webshop_composite_id") %}{% include "webshop/templates/includes/cart/composite_row.html" %}{% else %}
 	<tr data-name="{{ d.name }}">
 		<td style="width: 60%;">
 			<div class="d-flex">
@@ -109,4 +111,5 @@
 			</td>
 		{% endif %}
 	</tr>
+	{% endif %}{# fork (composites) #}
 {% endfor %}

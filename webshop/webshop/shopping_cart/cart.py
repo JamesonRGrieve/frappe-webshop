@@ -13,6 +13,7 @@ from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.utils import cint, cstr, flt, get_fullname
 from frappe.utils.nestedset import get_root_of
 
+from webshop.webshop.composites.fields import is_upstream_line  # fork (composites)
 from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
 )
@@ -189,6 +190,9 @@ def update_cart(item_code, qty, additional_notes=None, with_items=False):
 	qty = flt(qty)
 	if qty == 0:
 		quotation_items = quotation.get("items", {"item_code": ["!=", item_code]})
+		# fork (composites): a composite's lines go only with their composite (composites.update_composite)
+		same_item = quotation.get("items", {"item_code": item_code})
+		quotation_items += [d for d in same_item if not is_upstream_line(d)]
 		if quotation_items:
 			quotation.set("items", quotation_items)
 		else:
@@ -198,6 +202,7 @@ def update_cart(item_code, qty, additional_notes=None, with_items=False):
 		warehouse = frappe.get_cached_value("Website Item", {"item_code": item_code}, "website_warehouse")
 
 		quotation_items = quotation.get("items", {"item_code": item_code})
+		quotation_items = [d for d in quotation_items if is_upstream_line(d)]  # fork (composites)
 		if not quotation_items:
 			quotation.append(
 				"items",

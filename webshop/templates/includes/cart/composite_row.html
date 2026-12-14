@@ -1,0 +1,32 @@
+{# fork (composite products, issue #10): a composite's lines as one cart row, under its name (composites.js) #}
+{% set group = webshop_composite_group(doc, d) %}
+{% if group %}
+<tr data-composite-id="{{ group.composite_id }}">
+	<td style="width: 60%;">
+		<div class="item-title mb-1 mr-3">
+			{% if group.route %}<a href="/{{ public_route(group.route) }}">{{ group.name }}</a>{% else %}{{ group.name }}{% endif %}
+		</div>
+		{% for line in group.lines %}
+		<div class="item-subtitle mr-2">
+			{{ line.get("web_item_name") or line.item_name }}
+			{% if line.get("webshop_composite_unit_qty") and line.webshop_composite_unit_qty != 1 %}
+				× {{ frappe.format(line.webshop_composite_unit_qty, {"fieldtype": "Float"}) }}
+			{% endif %}
+		</div>
+		{% endfor %}
+	</td>
+	<td class="text-right" style="width: 25%;">
+		<div class="d-flex">
+			<input class="form-control text-center webshop-composite-qty mt-1 mb-4" type="number" min="0" step="1"
+				value="{{ group.qty | int }}" data-composite-id="{{ group.composite_id }}" style="max-width: 70px;">
+			<button class="btn btn-link webshop-remove-composite" type="button"
+				data-composite-id="{{ group.composite_id }}" aria-label="{{ _('Remove') }}">×</button>
+		</div>
+	</td>
+	{% if cart_settings.enable_checkout or cart_settings.show_price_in_quotation %}
+	<td class="text-right item-subtotal column-sm-view w-100">
+		<div>{{ group.formatted_amount }}</div>
+	</td>
+	{% endif %}
+</tr>
+{% endif %}
