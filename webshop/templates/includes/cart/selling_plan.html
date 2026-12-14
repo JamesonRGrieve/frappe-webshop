@@ -1,0 +1,16 @@
+{# fork (subscriptions, issue #11): buy the cart line once or on one of its item's selling plans (selling_plans.js) #}
+{% set selling_plans = webshop_selling_plans(d.item_code) %}
+{% if selling_plans and not d.get("webshop_options") %}
+<div class="mt-2">
+	<select class="form-control form-control-sm webshop-selling-plan" data-name="{{ d.name }}"
+		aria-label="{{ _('Purchase') }}">
+		<option value="">{{ _("One-time purchase") }}</option>
+		{% for plan in selling_plans %}
+		<option value="{{ plan.name }}" {% if d.get("webshop_selling_plan") == plan.name %}selected{% endif %}>
+			{{ _("Subscribe") }}: {{ plan.label }} ({{ plan.price }})
+		</option>
+		{% endfor %}
+	</select>
+	<div class="webshop-selling-plan-error text-danger small"></div>
+</div>
+{% endif %}

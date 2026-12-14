@@ -1,0 +1,16 @@
+{# fork (subscriptions, issue #11): the selling plans a product may be bought on; chosen on its cart line #}
+{% set selling_plans = webshop_selling_plans(item_code) %}
+{% if selling_plans %}
+<div class="webshop-selling-plans mt-4">
+	<div class="font-weight-bold">{{ _("Also available by subscription") }}</div>
+	<ul class="list-unstyled mb-1">
+		{% for plan in selling_plans %}
+		<li>
+			{{ plan.label }}: {{ plan.price }}
+			{% if plan.description %}<div class="text-muted small">{{ plan.description }}</div>{% endif %}
+		</li>
+		{% endfor %}
+	</ul>
+	<div class="text-muted small">{{ _("Choose a plan for it in your cart.") }}</div>
+</div>
+{% endif %}

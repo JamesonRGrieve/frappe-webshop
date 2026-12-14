@@ -33,6 +33,8 @@ jinja = {
 		# fork (composites): a composite's slots (product page) and its lines as one row (cart, order, print)
 		"webshop.webshop.composites.composite.webshop_composite_slots",
 		"webshop.webshop.composites.composite.webshop_composite_group",
+		# fork (subscriptions): a product's selling plans (product page, cart line)
+		"webshop.webshop.subscriptions.plans.webshop_selling_plans",
 	]
 }
 
@@ -88,12 +90,16 @@ doc_events = {
 			"webshop.webshop.preorders.preorder.flag_preorder_lines",
 			# fork (composites): a composite's own Item isn't sold; its parts are
 			"webshop.webshop.composites.composite.refuse_bare_composites",
+			# fork (subscriptions): a plan line keeps its plan's rate
+			"webshop.webshop.subscriptions.plans.validate",
 		],
 		"before_validate": [
 			# fork (composites): a line of a composite removed takes the rest with it
 			"webshop.webshop.composites.composite.keep_groups_whole",
 			# fork (product options): the line's options priced before ERPNext prices it
 			"webshop.webshop.product_options.options.before_validate",
+			# fork (subscriptions): a plan line priced at its plan's rate
+			"webshop.webshop.subscriptions.plans.before_validate",
 		],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits; fork (rule limits): rule eligibility
@@ -103,22 +109,31 @@ doc_events = {
 			"webshop.webshop.product_options.options.validate",  # fork (product options)
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
+			"webshop.webshop.subscriptions.plans.validate",  # fork (subscriptions)
 		],
 		"before_validate": [
 			"webshop.webshop.composites.composite.keep_groups_whole",  # fork (composites)
 			"webshop.webshop.product_options.options.before_validate",  # fork (product options)
+			"webshop.webshop.subscriptions.plans.before_validate",  # fork (subscriptions)
 		],
+		# fork (subscriptions): plan lines start their Subscriptions; cancelling cancels them
+		"on_submit": ["webshop.webshop.subscriptions.plans.start_subscriptions"],
+		"on_cancel": ["webshop.webshop.subscriptions.plans.cancel_subscriptions"],
 	},
 	"Sales Invoice": {
 		"validate": [
 			"webshop.webshop.product_options.options.validate",  # fork (product options)
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
+			"webshop.webshop.subscriptions.plans.validate",  # fork (subscriptions)
 		],
 		"before_validate": [
 			"webshop.webshop.composites.composite.keep_groups_whole",  # fork (composites)
 			"webshop.webshop.product_options.options.before_validate",  # fork (product options)
+			"webshop.webshop.subscriptions.plans.before_validate",  # fork (subscriptions)
 		],
+		# fork (subscriptions): a webshop subscription's renewal invoice gets a draft Delivery Note
+		"on_submit": ["webshop.webshop.subscriptions.plans.deliver_renewal"],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits on POS sales too (issue #3)
 	"POS Invoice": {

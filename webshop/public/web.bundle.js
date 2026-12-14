@@ -10,3 +10,4 @@ import "./js/wishlist";
 import "./js/offers_opt_in"; // fork (abandoned carts)
 import "./js/product_options"; // fork (product options)
 import "./js/composites"; // fork (composites)
+import "./js/selling_plans"; // fork (subscriptions)

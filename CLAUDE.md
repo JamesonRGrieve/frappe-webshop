@@ -183,6 +183,20 @@ stores per site**.
   (`includes/order/composite_line.html`) and the "Webshop Grouped Quotation / Sales Order / Sales Invoice" print
   formats (`templates/print/grouped_order.html`) show a composite as one row (`webshop_composite_group`).
 
+- **Subscriptions** (`webshop/webshop/subscriptions/`, issue #11; patch `add_subscriptions`; doctypes `Webshop Selling
+  Plan` (a label on an ERPNext Subscription Plan: its item, interval and price) and `Website Item Selling Plan` (Website
+  Item `selling_plans`, Table MultiSelect; a plan counts only for its own item)). The product page lists them
+  (`templates/includes/selling_plans.html`, Jinja `webshop_selling_plans`); the cart line picks one
+  (`includes/cart/selling_plan.html`, `public/js/selling_plans.js` → `plans.set_line_plan`). A line with
+  `webshop_selling_plan` is priced at the plan's rate for one period by ERPNext's `get_plan_rate` (`before_validate`,
+  put back in `validate`). FDM rulings 2026-12-14: the order pays period 1, so the Sales Order's `on_submit` starts one
+  ERPNext Subscription per plan line one interval after the order date (`start_subscriptions`; generated at the
+  beginning of each period, invoices submitted; the line keeps `webshop_subscription`, the Subscription
+  `webshop_sales_order`); renewals are ERPNext's own invoices, and a submitted renewal invoice of a webshop
+  subscription gets a **draft** Delivery Note to the order's address via ERPNext's Sales Invoice → Delivery Note
+  mapping (`deliver_renewal`), so billing stays single and stock moves on its submit. Cancelling the order cancels its
+  subscriptions. v1 limit: a plan line carries no options (#9) and isn't part of a composite (#10) (refused).
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |

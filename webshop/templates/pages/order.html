@@ -110,6 +110,7 @@
 				<div class="order-items row align-items-center">
 					<span class="order-item-name col-5 pr-0">
 						{{ item_name_and_description(d) }}
+						{% include "webshop/templates/includes/order/selling_plan.html" %}{# fork (subscriptions) #}
 					</span>
 
 					<span class="d-s-n col-3 pl-10">

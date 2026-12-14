@@ -1,0 +1,6 @@
+{# fork (subscriptions, issue #11): the order line's selling plan, under its name #}
+{% if d.get("webshop_selling_plan") %}
+<div class="text-muted small">
+	{{ _("Subscription") }}: {{ frappe.get_cached_value("Webshop Selling Plan", d.webshop_selling_plan, "label") }}
+</div>
+{% endif %}

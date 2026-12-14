@@ -18,3 +18,4 @@ webshop.patches.add_preorders
 webshop.patches.add_abandoned_carts
 webshop.patches.add_product_options
 webshop.patches.add_composites
+webshop.patches.add_subscriptions
