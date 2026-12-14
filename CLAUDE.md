@@ -100,6 +100,12 @@ stores per site**.
     are recalculated. Applied rules are found as ERPNext selects them (`applied`: lines' `pricing_rules`,
     transaction rules via `get_other_conditions`), shared with `shipping`.
 
+- **Catalog mode** (`webshop/webshop/catalog_mode/`, issue #8): Website Item `catalog_only` (custom field,
+  after_install + patch `add_catalog_mode`). `catalog.mark_catalog_only` sets `catalog_only` on the product info
+  (product page) and on each listing card (`ProductQuery.add_display_details`); the add-to-cart template and the
+  card JS then show no add-to-cart, and the item page offers the contact-us button instead. A variant without its
+  own Website Item follows its template. `catalog.refuse_catalog_items` (Quotation `validate`) refuses it in a cart.
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |
@@ -118,6 +124,7 @@ stores per site**.
 | ERPNext `Coupon Code` (not edited; customised from here) | `webshop_store` custom field, `coupon_code` unique → per-store (Property Setter + dropped index + validate hook); eligibility + per-customer limit fields, eligible emails normalised on validate |
 | ERPNext `Pricing Rule` (not edited; customised from here) | per-customer limit, shipping discount, eligibility and discount-limit fields, validated (`crud_events/pricing_rule`); enforced on selling documents (`crud_events/sales_document/enforce_rule_limits`) |
 | ERPNext `Shipping Rule` (not edited; `override_doctype_class`) | `override_doctype/shipping_rule.WebshopShippingRule`: charge row less the shipping discount |
+| `shopping_cart/product_info.py`, `product_data_engine/query.py`, `templates/generators/item/item_add_to_cart.html` + `item_inquiry.html`, `public/js/product_ui/grid.js` + `list.js` | `# fork (catalog mode)`: mark catalog-only items; no add-to-cart for them, contact-us instead |
 | `hooks.py` | the overrides and `doc_events` above (Quotation, Sales Order, Sales Invoice, Pricing Rule, Coupon Code) |
 | `public/js/product_ui/list.js` `get_item_details`, `grid.js` `get_card_body_html` | `# fork (storefront)`: the public product cards print no item group and no item code (back-office data on a marketing page, operator 2026-12-10); the product page's own Item Code line is unchanged |
 

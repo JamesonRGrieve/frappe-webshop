@@ -169,7 +169,12 @@ webshop.ProductGrid = class {
 					</div>
 				</a>
 			`;
-		} else if (settings.enabled && (settings.allow_items_not_in_stock || item.in_stock)) {
+			// fork (catalog mode): no add-to-cart on a catalog-only item's card
+		} else if (
+			settings.enabled &&
+			!item.catalog_only &&
+			(settings.allow_items_not_in_stock || item.in_stock)
+		) {
 			return `
 				<div id="${item.name}" class="btn
 					btn-sm btn-primary btn-add-to-cart-list

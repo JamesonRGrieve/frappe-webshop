@@ -95,7 +95,8 @@
 		<div class="mt-6 mb-5">
 			<div class="mb-4 d-flex">
 				<!-- Add to Cart -->
-				{% if product_info.price and (cart_settings.allow_items_not_in_stock or product_info.get("in_stock")) %}
+				{# fork (catalog mode): no add-to-cart for a catalog-only item #}
+				{% if product_info.price and not product_info.get("catalog_only") and (cart_settings.allow_items_not_in_stock or product_info.get("in_stock")) %}
 					<a href="/cart" class="btn btn-light btn-view-in-cart hidden mr-2 font-md"
 						role="button">
 						{{  _("View in Cart") if cart_settings.enable_checkout else _("View in Quote") }}
@@ -114,7 +115,8 @@
 				{% endif %}
 
 				<!-- Contact Us -->
-				{% if cart_settings.show_contact_us_button %}
+				{# fork (catalog mode): a catalog-only item offers contact-us instead #}
+				{% if cart_settings.show_contact_us_button or product_info.get("catalog_only") %}
 					{% include "templates/generators/item/item_inquiry.html" %}
 				{% endif %}
 			</div>

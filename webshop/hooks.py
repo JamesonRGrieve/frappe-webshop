@@ -67,6 +67,8 @@ doc_events = {
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			# fork (rule limits): rule eligibility and discount limits
 			"webshop.webshop.crud_events.sales_document.enforce_rule_limits.execute",
+			# fork (catalog mode): the cart refuses catalog-only items
+			"webshop.webshop.catalog_mode.catalog.refuse_catalog_items",
 		],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits; fork (rule limits): rule eligibility

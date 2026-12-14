@@ -1,6 +1,7 @@
 {% if shopping_cart and shopping_cart.cart_settings.enabled %}
 {% set cart_settings = shopping_cart.cart_settings %}
-	{% if cart_settings.show_contact_us_button | int %}
+	{# fork (catalog mode): a catalog-only item offers contact-us instead of add-to-cart #}
+	{% if cart_settings.show_contact_us_button | int or shopping_cart.product_info.get("catalog_only") %}
 		<button class="btn btn-inquiry font-md w-30-40" data-item-code="{{ doc.name }}">
 			{{ _('Contact Us') }}
 		</button>

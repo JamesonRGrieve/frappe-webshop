@@ -4,6 +4,7 @@
 import frappe
 from erpnext.utilities.product import get_price
 
+from webshop.webshop.catalog_mode.catalog import mark_catalog_only
 from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
 	show_quantity_in_website,
@@ -81,6 +82,7 @@ def get_product_info_for_website(item_code, skip_quotation_creation=False):
 			if item:
 				product_info["qty"] = item[0].qty
 
+	mark_catalog_only(product_info, item_code)  # fork (catalog mode): no add-to-cart for it
 	return frappe._dict({"product_info": product_info, "cart_settings": cart_settings})
 
 
