@@ -251,9 +251,7 @@ def pyright_errors(run: ToolRun, tests: bool, fork: Fork | None = None) -> int:
 	]
 	counted("basedpyright", run, len(errors), FOUND_ONE)
 	return sum(
-		1
-		for path, line in errors
-		if is_test_path(path) == tests and (fork is None or fork.owns(path, line))
+		1 for path, line in errors if is_test_path(path) == tests and (fork is None or fork.owns(path, line))
 	)
 
 
