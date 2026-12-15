@@ -24,6 +24,15 @@ async function post(url, body) {
 }
 
 /**
+ * Whether `value` is a list (`Array.isArray` alone would make it `any[]`).
+ * @param {unknown} value
+ * @returns {value is unknown[]}
+ */
+function is_list(value) {
+	return Array.isArray(value);
+}
+
+/**
  * The first message the server sent with an error, or a generic one.
  * @param {Record<string, unknown>} data
  * @returns {string}
@@ -33,7 +42,7 @@ function server_message(data) {
 	if (typeof raw === "string") {
 		/** @type {unknown} */
 		const messages = JSON.parse(raw);
-		if (Array.isArray(messages) && typeof messages[0] === "string") {
+		if (is_list(messages) &&typeof messages[0] === "string") {
 			/** @type {unknown} */
 			const first = JSON.parse(messages[0]);
 			if (first && typeof first === "object" && "message" in first && typeof first.message === "string") {
@@ -76,7 +85,7 @@ async function chosen_options(form) {
 			continue;
 		}
 		if (field instanceof HTMLInputElement && field.type === "file") {
-			const file = field.files && field.files[0];
+			const file = field.files?.[0];
 			if (file) {
 				chosen[name] = await upload(file);
 			}

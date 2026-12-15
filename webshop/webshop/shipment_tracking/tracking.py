@@ -5,7 +5,13 @@ A Shipment lists the Delivery Notes it carries (child Shipment Delivery Note); a
 Order they deliver (``against_sales_order``), and a Sales Invoice's lines the order and Delivery Note they bill. No
 new doctype: carrier, service, tracking number (``awb_number``), link and status are the Shipment's own fields."""
 
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
 import frappe
+
+if TYPE_CHECKING:
+	from frappe.database.database import Row
 
 SHIPMENT_FIELDS = (
 	"name",
@@ -18,19 +24,21 @@ SHIPMENT_FIELDS = (
 )
 
 
-def order_delivery_notes(sales_orders):
+def order_delivery_notes(sales_orders: Iterable[str]) -> list[str]:
 	"""The submitted Delivery Notes delivering any of ``sales_orders``."""
-	if not sales_orders:
+	orders = list(sales_orders)
+	if not orders:
 		return []
-	return frappe.get_all(
+	notes = frappe.get_all(
 		"Delivery Note Item",
-		filters={"against_sales_order": ["in", list(sales_orders)], "docstatus": 1},
+		filters={"against_sales_order": ["in", orders], "docstatus": 1},
 		pluck="parent",
 		distinct=True,
 	)
+	return [str(note) for note in notes]
 
 
-def document_delivery_notes(doctype, name):
+def document_delivery_notes(doctype: str, name: str) -> list[str]:
 	"""The submitted Delivery Notes behind ``doctype`` ``name`` (a Sales Order, Sales Invoice or Delivery Note)."""
 	if doctype == "Delivery Note":
 		return [name]
@@ -40,13 +48,13 @@ def document_delivery_notes(doctype, name):
 		lines = frappe.get_all(
 			"Sales Invoice Item", filters={"parent": name}, fields=["sales_order", "delivery_note"]
 		)
-		billed = {line.delivery_note for line in lines if line.delivery_note}
-		orders = {line.sales_order for line in lines if line.sales_order}
+		billed = {str(line["delivery_note"]) for line in lines if line.get("delivery_note")}
+		orders = {str(line["sales_order"]) for line in lines if line.get("sales_order")}
 		return sorted(billed | set(order_delivery_notes(orders)))
 	return []
 
 
-def document_shipments(doctype, name):
+def document_shipments(doctype: str, name: str) -> list["Row"]:
 	"""The submitted Shipments carrying ``doctype`` ``name``'s goods, oldest pickup first: carrier, service,
 	tracking number and link, and status."""
 	notes = document_delivery_notes(doctype, name)
@@ -68,7 +76,7 @@ def document_shipments(doctype, name):
 	)
 
 
-def webshop_shipments(doctype, name):
+def webshop_shipments(doctype: str, name: str) -> list["Row"]:
 	"""Jinja method for order and delivery emails: ``{% for s in webshop_shipments(doc.doctype, doc.name) %}``.
 	Read with the system's permissions, as the email is rendered for the customer of a document already chosen."""
 	return document_shipments(doctype, name)

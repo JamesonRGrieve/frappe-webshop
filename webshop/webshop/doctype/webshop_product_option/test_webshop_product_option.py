@@ -15,7 +15,7 @@ class TestWebshopProductOption(IntegrationTestCase):
 	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def make(self, option_type: str, values: list[dict]) -> None:
+	def make(self, option_type: str, values: list[dict[str, str]]) -> None:
 		frappe.get_doc(
 			{
 				"doctype": "Webshop Product Option",
@@ -33,4 +33,4 @@ class TestWebshopProductOption(IntegrationTestCase):
 
 	def test_other_types_have_no_choices(self) -> None:
 		self.make("Text", [{"value": "Red"}])
-		self.assertEqual(frappe.get_doc("Webshop Product Option", "_Test Option Check").values, [])
+		self.assertEqual(frappe.get_doc("Webshop Product Option", "_Test Option Check").get("values"), [])

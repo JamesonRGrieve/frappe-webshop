@@ -4,33 +4,58 @@ and destinations, combination with other discounts (exclusive, or discarding low
 items, on Sales Orders; a coupon rule that fails one refuses its code."""
 
 import datetime
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
 from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import getdate, nowdate
+from frappe.utils.data import getdate
 from webshop.patches.add_discount_conditions import execute as run_discount_conditions_patch
 from webshop.webshop.discounts import rule_conditions
 from webshop.webshop.discounts.coupon_limits import CouponLimitReachedError, CouponNotEligibleError
 from webshop.webshop.discounts.fields import WEEKDAYS
 from webshop.webshop.discounts.rule_conditions import in_window, not_combined, unmet
 from webshop.webshop.discounts.test_coupon_limits import make_code
-from webshop.webshop.discounts.test_rule_limits import ITEM, OTHER_ITEM, TWO_LINES, make_rule, order
+from webshop.webshop.discounts.test_rule_limits import (
+	ITEM,
+	OTHER_ITEM,
+	TWO_LINES,
+	as_document,
+	make_rule,
+	order,
+	unsaved_order,
+	unsaved_rule,
+)
+
+if TYPE_CHECKING:
+	from webshop.webshop.discounts.fields import LimitedPricingRule, SellingDocument, SellingLine
+	from webshop.webshop.discounts.rule_conditions import Applied
+	from webshop.webshop.doctype.webshop_discount_schedule.webshop_discount_schedule import (
+		WebshopDiscountSchedule,
+	)
 
 test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
-TODAY = WEEKDAYS[getdate(nowdate()).weekday()]
-OTHER_DAY = WEEKDAYS[(getdate(nowdate()).weekday() + 1) % 7]
+TODAY = WEEKDAYS[getdate().weekday()]
+OTHER_DAY = WEEKDAYS[(getdate().weekday() + 1) % 7]
 
 
-def transaction_rule(**fields):
+def transaction_rule(**fields: object) -> "LimitedPricingRule":
 	"""An automatic 10% off the whole document."""
 	return make_rule(apply_on="Transaction", items=[], title="_Test Rule Conditions Transaction", **fields)
 
 
-def window(weekday="", start=None, end=None):
-	return frappe._dict(weekday=weekday, from_time=start, to_time=end)
+def window(weekday: str = "", start: str | None = None, end: str | None = None) -> "WebshopDiscountSchedule":
+	schedule = frappe.get_doc(
+		{"doctype": "Webshop Discount Schedule", "weekday": weekday, "from_time": start, "to_time": end}
+	)
+	return cast("WebshopDiscountSchedule", schedule)
+
+
+def applied(**fields: object) -> "Applied":
+	"""A rule with ``fields`` as ERPNext applied it, on no lines."""
+	return unsaved_rule(**fields), []
 
 
 class TestRuleConditions(FrappeTestCase):
@@ -51,7 +76,7 @@ class TestRuleConditions(FrappeTestCase):
 		first = order(submit=True)
 		self.assertEqual(first.net_total, 900)
 		self.assertEqual(order(customer="_Test Customer 1").net_total, 1000, "every customer's uses count")
-		invoice = frappe.get_doc(make_sales_invoice(first.name)).insert()
+		invoice = make_sales_invoice(str(first.name)).insert()
 		self.assertEqual(invoice.net_total, 900, "the invoice of the order is that order's use")
 
 	def test_shared_use_limit_of_a_coupon_rule(self):
@@ -62,7 +87,7 @@ class TestRuleConditions(FrappeTestCase):
 		self.assertEqual(first.net_total, 900)
 		with self.assertRaises(CouponLimitReachedError):
 			order(customer="_Test Customer 1", coupon_code="_TSHAREDB")
-		invoice = frappe.get_doc(make_sales_invoice(first.name)).insert()
+		invoice = make_sales_invoice(str(first.name)).insert()
 		self.assertEqual(invoice.net_total, 900, "the invoice of the order is that order's use")
 
 	def test_schedule(self):
@@ -93,19 +118,21 @@ class TestRuleConditions(FrappeTestCase):
 		self.assertTrue(in_window(window(end="13:00:00"), monday, noon), "no start: from midnight")
 
 	def test_an_old_document_is_judged_by_its_date_alone(self):
-		rule = frappe._dict(discount_schedule=[window(TODAY, "00:00:00", "00:00:01")])
-		yesterday = frappe._dict(transaction_date=datetime.date.today() - datetime.timedelta(days=7))
-		self.assertTrue(rule_conditions.in_schedule(rule, yesterday))
+		rule = unsaved_rule(
+			discount_schedule=[{"weekday": TODAY, "from_time": "00:00:00", "to_time": "00:00:01"}]
+		)
+		last_week = unsaved_order(transaction_date=datetime.date.today() - datetime.timedelta(days=7))
+		self.assertTrue(rule_conditions.in_schedule(rule, last_week))
 
 	def test_shipping_methods_and_destinations(self):
-		rule = frappe._dict(required_shipping_rules=[frappe._dict(shipping_rule="_T-Courier")])
-		self.assertIsNotNone(unmet(rule, frappe._dict(shipping_rule="_T-Post")))
-		self.assertIsNone(unmet(rule, frappe._dict(shipping_rule="_T-Courier")))
-		zoned = frappe._dict(required_shipping_zones=[frappe._dict(country="Canada", state=None)])
+		rule = unsaved_rule(required_shipping_rules=[{"shipping_rule": "_T-Courier"}])
+		self.assertIsNotNone(unmet(rule, unsaved_order(shipping_rule="_T-Post")))
+		self.assertIsNone(unmet(rule, unsaved_order(shipping_rule="_T-Courier")))
+		zoned = unsaved_rule(required_shipping_zones=[{"country": "Canada", "state": None}])
 		with patch.object(rule_conditions, "ships_to", return_value=False):
-			self.assertIsNotNone(unmet(zoned, frappe._dict()))
+			self.assertIsNotNone(unmet(zoned, unsaved_order()))
 		with patch.object(rule_conditions, "ships_to", return_value=True):
-			self.assertIsNone(unmet(zoned, frappe._dict()))
+			self.assertIsNone(unmet(zoned, unsaved_order()))
 
 	def test_an_exclusive_rule_takes_the_others_off(self):
 		make_rule()
@@ -126,12 +153,12 @@ class TestRuleConditions(FrappeTestCase):
 		self.assertEqual(order().grand_total, 900, "the lower-priority transaction rule is discarded")
 
 	def test_combination_picks(self):
-		high = (frappe._dict(exclusive_discount=1, priority="3"), [])
-		low = (frappe._dict(exclusive_discount=1, priority="1"), [])
-		plain = (frappe._dict(priority="5"), [])
+		high = applied(exclusive_discount=1, priority="3")
+		low = applied(exclusive_discount=1, priority="1")
+		plain = applied(priority="5")
 		self.assertEqual(not_combined([low, high, plain]), [low, plain])
-		stop = (frappe._dict(stop_further_rules=1, priority="3"), [])
-		lower = (frappe._dict(priority="1"), [])
+		stop = applied(stop_further_rules=1, priority="3")
+		lower = applied(priority="1")
 		self.assertEqual(not_combined([stop, lower, plain]), [lower])
 		self.assertEqual(not_combined([plain]), [])
 
@@ -168,21 +195,21 @@ class TestRuleConditions(FrappeTestCase):
 		self.assertEqual(order().net_total, 900)
 
 	def test_skips_a_return_a_deleted_rule_and_an_item_rows_transaction_rule(self):
-		self.assertIsNone(rule_conditions.enforce(frappe._dict(is_return=1)))
+		credit = cast("SellingDocument", frappe.get_doc({"doctype": "Sales Invoice", "is_return": 1}))
+		self.assertIsNone(rule_conditions.enforce(credit))
 		transaction = transaction_rule()
 		scheduled = make_rule(discount_schedule=[{"weekday": OTHER_DAY}])
-		totals = []
-		doc = frappe._dict(
-			doctype="Sales Order",
-			items=[],
-			pricing_rules=[],
-			calculate_taxes_and_totals=lambda: totals.append(1),
-		)
-		doc.set = lambda key, value: doc.update({key: value})
-		found = {"_Test Deleted Rule": [], transaction.name: [], scheduled.name: []}
+		doc = unsaved_order()
+		found: dict[str, list[SellingLine]] = {
+			"_Test Deleted Rule": [],
+			str(transaction.name): [],
+			str(scheduled.name): [],
+		}
 		with (
 			patch.object(rule_conditions, "item_rule_names", return_value=found),
 			patch.object(rule_conditions, "transaction_rules", return_value=[]),
+			patch.object(as_document(doc), "calculate_taxes_and_totals") as totals,
 		):
 			rule_conditions.enforce(doc)
-		self.assertEqual(totals, [1], "the scheduled rule is taken off a document with no payment schedule")
+		# The scheduled rule is taken off a document with no payment schedule.
+		totals.assert_called_once_with()

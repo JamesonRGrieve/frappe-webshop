@@ -12,40 +12,43 @@ owner (a guest is sent to log in first), it makes that cart the one the shop sho
 
 import hashlib
 import hmac
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, cint, get_url, now_datetime
+from frappe.utils.data import add_to_date, get_url, now_datetime
 from frappe.utils.password import get_encryption_key
-from webshop.webshop.abandoned_carts.consent import is_opted_in, marketing_settings
+from webshop.webshop.abandoned_carts.consent import Marketing, is_opted_in, marketing_settings
 from webshop.webshop.abandoned_carts.fields import REMINDED_ON
+
+if TYPE_CHECKING:
+	from frappe.database.database import Row
 
 CART = "Shopping Cart"
 RESTORE_METHOD = "/api/method/webshop.webshop.abandoned_carts.reminders.restore_cart"
 UNSUBSCRIBE_MESSAGE = "Unsubscribe from offers"
 
 
-def send_reminders():
+def send_reminders() -> None:
 	"""Scheduler (hourly): remind every due cart of every store (and of no store) with reminders on."""
 	filters = {"enabled": 1, "abandoned_cart_reminders": 1}
 	stores = frappe.get_all("Webshop Store", filters=filters, pluck="name")
 	for store in [*stores, None]:
 		settings = marketing_settings(store)
-		if not (cint(settings.abandoned_cart_reminders) and settings.offers_email_group):
+		if not (settings.abandoned_cart_reminders and settings.offers_email_group):
 			continue
 		for cart in due_carts(store, settings):
-			if is_opted_in(cart.contact_email, settings.offers_email_group):
+			if is_opted_in(str(cart["contact_email"]), settings.offers_email_group):
 				remind(cart, store, settings)
 
 
-def due_carts(store, settings):
+def due_carts(store: str | None, settings: Marketing) -> list["Row"]:
 	"""``store``'s (None: no store's) open carts with items, last changed between the reminder delay and that plus
 	the restore link's validity ago, not reminded of yet."""
-	hours = cint(settings.abandoned_cart_hours)
-	newest = add_to_date(now_datetime(), hours=-hours)
-	oldest = add_to_date(newest, days=-cint(settings.abandoned_cart_link_days))
-	filters = {
+	newest = add_to_date(now_datetime(), hours=-settings.abandoned_cart_hours)
+	oldest = add_to_date(newest, days=-settings.abandoned_cart_link_days)
+	filters: dict[str, object] = {
 		"order_type": CART,
 		"docstatus": 0,
 		"total_qty": (">", 0),
@@ -57,18 +60,18 @@ def due_carts(store, settings):
 	return frappe.get_all("Quotation", filters=filters, fields=["name", "contact_email"])
 
 
-def remind(cart, store, settings):
+def remind(cart: "Row", store: str | None, settings: Marketing) -> None:
 	"""Emails ``cart``'s owner its reminder and marks the cart reminded."""
-	doc = frappe.get_doc("Quotation", cart.name)
+	doc = frappe.get_doc("Quotation", str(cart["name"]))
 	store_name = store and frappe.db.get_value("Webshop Store", store, "store_name")
 	frappe.sendmail(
-		recipients=[cart.contact_email],
+		recipients=[str(cart["contact_email"])],
 		subject=_("You left something in your cart"),
 		template="abandoned_cart",
 		args={
 			"cart": doc,
 			"store_name": store_name or frappe.db.get_single_value("Website Settings", "app_name"),
-			"restore_url": restore_url(doc.name, cint(settings.abandoned_cart_link_days)),
+			"restore_url": restore_url(str(doc.name), settings.abandoned_cart_link_days),
 		},
 		reference_doctype="Email Group",
 		reference_name=settings.offers_email_group,
@@ -77,22 +80,22 @@ def remind(cart, store, settings):
 	frappe.db.set_value("Quotation", doc.name, REMINDED_ON, now_datetime(), update_modified=False)
 
 
-def sign(cart, expires):
-	key = get_encryption_key().encode()
+def sign(cart: str, expires: int) -> str:
+	key = str(get_encryption_key()).encode()
 	return hmac.new(key, f"{cart}|{expires}".encode(), hashlib.sha256).hexdigest()
 
 
-def restore_token(cart, days):
+def restore_token(cart: str, days: int) -> str:
 	"""``cart`` and its expiry (``days`` from now), signed."""
 	expires = int(add_to_date(now_datetime(), days=days).timestamp())
 	return f"{cart}|{expires}|{sign(cart, expires)}"
 
 
-def restore_url(cart, days):
+def restore_url(cart: str, days: int) -> str:
 	return get_url(f"{RESTORE_METHOD}?token={quote(restore_token(cart, days))}")
 
 
-def verified_cart(token):
+def verified_cart(token: str | None) -> str | None:
 	"""The cart ``token`` is for, when its signature holds and it hasn't expired; else None."""
 	parts = (token or "").rsplit("|", 2)
 	if len(parts) != 3 or not parts[1].isdigit():
@@ -106,7 +109,7 @@ def verified_cart(token):
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-def restore_cart(token: str):
+def restore_cart(token: str) -> None:
 	"""The reminder's link: the signed cart, still open and the logged-in user's own, becomes their current cart
 	(the shop shows the latest changed one); then the cart page. A guest logs in first and comes back."""
 	if frappe.session.user == "Guest":
@@ -121,6 +124,6 @@ def restore_cart(token: str):
 	return redirect("/cart")
 
 
-def redirect(location):
+def redirect(location: str) -> None:
 	frappe.local.response["type"] = "redirect"
 	frappe.local.response["location"] = location

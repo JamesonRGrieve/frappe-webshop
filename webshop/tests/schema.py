@@ -15,6 +15,24 @@ from frappe.model.base_document import get_controller
 from frappe.tests import IntegrationTestCase
 
 PARENT_FIELDS = ("parent", "parentfield", "parenttype")
+# A child table is a Table or a Table MultiSelect field.
+TABLE_TYPES = ["Table", "Table MultiSelect"]
+
+
+def parent_tables(doctype: str) -> set[tuple[str, str]]:
+	"""(parent doctype, fieldname) of every Table or Table MultiSelect field, standard or custom, whose rows are
+	``doctype``."""
+	standard = frappe.get_all(
+		"DocField",
+		filters={"fieldtype": ["in", TABLE_TYPES], "options": doctype},
+		fields=["parent", "fieldname"],
+	)
+	custom = frappe.get_all(
+		"Custom Field",
+		filters={"fieldtype": ["in", TABLE_TYPES], "options": doctype},
+		fields=["dt as parent", "fieldname"],
+	)
+	return {(str(row["parent"]), str(row["fieldname"])) for row in [*standard, *custom]}
 
 
 def declared(doctype: str) -> dict[str, str]:

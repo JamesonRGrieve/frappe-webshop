@@ -3,12 +3,23 @@
 Rule's charge, its cap and maximum charge, limits to shipping rules, destinations and items, applied when ERPNext's
 pricing applies the rule (automatic, by coupon code, item rules) — on Sales Orders and in the webshop cart."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol, cast
 from unittest.mock import patch
 
 import frappe
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
-from webshop.webshop.discounts.shipping import charge_without, discount_off, discounted_charge, ships_to
+from frappe.utils.data import add_days, nowdate
+from webshop.webshop.discounts.shipping import (
+	ShippingItems,
+	charge_without,
+	discount_off,
+	discounted_charge,
+	ships_to,
+)
+from webshop.webshop.discounts.test_rule_limits import unsaved_order, unsaved_rule
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	CART_USER,
 	STORE_A,
@@ -17,6 +28,14 @@ from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	make_cart,
 )
 from webshop.webshop.shopping_cart.cart import apply_shipping_rule
+
+if TYPE_CHECKING:
+	from erpnext.selling.doctype.sales_order.sales_order import SalesOrder
+	from frappe.model.document import Document
+	from webshop.webshop.discounts.fields import LimitedPricingRule, SellingDocument, SellingLine
+	from webshop.webshop.doctype.webshop_shipping_discount_zone.webshop_shipping_discount_zone import (
+		WebshopShippingDiscountZone,
+	)
 
 test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
@@ -31,7 +50,34 @@ FLAT_CHARGE = 50
 SHIPPING_DOCTYPES = ("Quotation", "Sales Order", "Sales Invoice")
 
 
-def make_shipping_rule(name, based_on="Fixed", amount=FLAT_CHARGE, bands=()):
+type Band = tuple[float, float, float]
+type Line = dict[str, str | float]
+
+
+class ChargeRow(Protocol):
+	"""A row of a selling document's taxes and charges."""
+
+	tax_amount: float
+	account_head: str
+	charge_type: str
+
+
+@dataclass(frozen=True)
+class FakeShippingRule:
+	"""A Shipping Rule as the discount reads it, with its charge by net total or weight the value itself."""
+
+	name: str | None = None
+	shipping_rule_type: str = "Selling"
+	calculate_based_on: str = "Fixed"
+	shipping_amount: float = 0.0
+
+	def get_shipping_amount_from_rules(self, value: float, /) -> float:
+		return value
+
+
+def make_shipping_rule(
+	name: str, based_on: str = "Fixed", amount: float = FLAT_CHARGE, bands: "Sequence[Band]" = ()
+) -> "Document":
 	if frappe.db.exists("Shipping Rule", name):
 		return frappe.get_doc("Shipping Rule", name)
 	return frappe.get_doc(
@@ -52,8 +98,8 @@ def make_shipping_rule(name, based_on="Fixed", amount=FLAT_CHARGE, bands=()):
 	).insert()
 
 
-def make_rule(shipping_discount, value=0, **fields):
-	return frappe.get_doc(
+def make_rule(shipping_discount: str, value: float = 0, **fields: object) -> "LimitedPricingRule":
+	rule = frappe.get_doc(
 		{
 			"doctype": "Pricing Rule",
 			"title": "_Test Shipping Discount",
@@ -68,21 +114,22 @@ def make_rule(shipping_discount, value=0, **fields):
 			"shipping_discount_value": value,
 			**fields,
 		}
-	).insert()
+	)
+	return cast("LimitedPricingRule", rule.insert())
 
 
-def shipping_charge(doc):
+def shipping_charge(doc: "Document") -> float:
 	"""The Shipping Rule's charge row (an item tax template may add another row on the same account)."""
 	return next(
 		row.tax_amount
-		for row in doc.taxes
+		for row in cast("list[ChargeRow]", doc.get("taxes"))
 		if row.account_head == SHIPPING_ACCOUNT and row.charge_type == "Actual"
 	)
 
 
-def order(shipping_rule=FLAT, items=None, **fields):
+def order(shipping_rule: str = FLAT, items: list[Line] | None = None, **fields: object) -> "SalesOrder":
 	"""A Sales Order of _Test Customer's (10 x _Test Item at 100 unless ``items``) shipped by ``shipping_rule``."""
-	so = make_sales_order(do_not_save=True, **({"item_list": items} if items else {}))
+	so: SalesOrder = make_sales_order(do_not_save=True, **({"item_list": items} if items else {}))
 	so.shipping_rule = shipping_rule
 	so.update(fields)
 	so.insert()
@@ -160,7 +207,7 @@ class TestShippingDiscounts(FrappeTestCase):
 
 	def test_limited_to_items_discounts_their_share(self):
 		make_rule("Free Shipping", shipping_discount_items=[{"item_code": "_Test Item"}])
-		lines = [
+		lines: list[Line] = [
 			{"item_code": "_Test Item", "qty": 10, "rate": 100, "warehouse": "_Test Warehouse - _TC"},
 			{"item_code": "_Test Item 2", "qty": 5, "rate": 100, "warehouse": "_Test Warehouse - _TC"},
 		]
@@ -204,7 +251,9 @@ class TestShippingDiscounts(FrappeTestCase):
 	def test_item_rule_applied_to_an_item(self):
 		make_rule("Free Shipping", apply_on="Item Code", items=[{"item_code": "_Test Item"}])
 		self.assertEqual(shipping_charge(order()), 0)
-		other = [{"item_code": "_Test Item 2", "qty": 1, "rate": 100, "warehouse": "_Test Warehouse - _TC"}]
+		other: list[Line] = [
+			{"item_code": "_Test Item 2", "qty": 1, "rate": 100, "warehouse": "_Test Warehouse - _TC"}
+		]
 		self.assertEqual(shipping_charge(order(items=other)), FLAT_CHARGE)
 
 	def test_discount_value_fits_its_kind(self):
@@ -223,7 +272,7 @@ class TestShippingDiscounts(FrappeTestCase):
 					"customer": "_Test Customer",
 					"party_name": "_Test Customer",
 					"debit_to": "Debtors - _TC",
-					"delivery_date": frappe.utils.add_days(frappe.utils.nowdate(), 10),
+					"delivery_date": add_days(nowdate(), 10),
 					"shipping_rule": FLAT,
 					"items": [
 						{
@@ -238,11 +287,21 @@ class TestShippingDiscounts(FrappeTestCase):
 			self.assertEqual(shipping_charge(doc), 0, doctype)
 
 
-class NoItems:
+class NoItems(ShippingItems):
 	"""A shipping discount's items that include none of the document's lines."""
 
-	def includes(self, item_code):
+	def __init__(self) -> None:
+		super().__init__([])
+
+	def includes(self, item_code: str) -> bool:
 		return False
+
+
+def zone(country: str, state: str = "") -> "WebshopShippingDiscountZone":
+	shipping_zone = frappe.get_doc(
+		{"doctype": "Webshop Shipping Discount Zone", "country": country, "state": state}
+	)
+	return cast("WebshopShippingDiscountZone", shipping_zone)
 
 
 class TestShippingDiscountEdges(FrappeTestCase):
@@ -251,60 +310,54 @@ class TestShippingDiscountEdges(FrappeTestCase):
 	by net weight and in another currency."""
 
 	def test_buying_rule_or_no_charge_kept(self):
-		self.assertEqual(discounted_charge(frappe._dict(shipping_rule_type="Buying"), frappe._dict(), 50), 50)
-		self.assertEqual(discounted_charge(frappe._dict(shipping_rule_type="Selling"), frappe._dict(), 0), 0)
+		buying, selling = FakeShippingRule(shipping_rule_type="Buying"), FakeShippingRule()
+		self.assertEqual(discounted_charge(buying, unsaved_order(), 50), 50)
+		self.assertEqual(discounted_charge(selling, unsaved_order(), 0), 0)
 
 	def test_unknown_discount_kind_gives_nothing(self):
-		rule = frappe._dict(shipping_discount="Something else", shipping_discount_value=10)
-		self.assertEqual(discount_off(rule, frappe._dict(name=FLAT), frappe._dict(), 50.0), 0.0)
+		rule = unsaved_rule(shipping_discount="Something else", shipping_discount_value=10)
+		self.assertEqual(discount_off(rule, FakeShippingRule(name=FLAT), unsaved_order(), 50.0), 0.0)
 
 	def test_no_shipping_address_ships_nowhere(self):
-		doc = frappe._dict(get_shipping_address=lambda: None)
-		self.assertFalse(ships_to([frappe._dict(country="Canada", state="")], doc))
+		self.assertFalse(ships_to([zone("Canada")], unsaved_order()))
 
 	def test_charge_without_by_net_total_and_weight(self):
-		lines = [
-			frappe._dict(item_code="A", base_net_amount=30, total_weight=2),
-			frappe._dict(item_code="B", base_net_amount=20, total_weight=3),
-		]
-		doc = frappe._dict(items=lines, currency="INR", company_currency="INR")
-		by_total = frappe._dict(
-			calculate_based_on="Net Total", get_shipping_amount_from_rules=lambda value: value
+		doc = unsaved_order(
+			{"item_code": "A", "base_net_amount": 30, "total_weight": 2},
+			{"item_code": "B", "base_net_amount": 20, "total_weight": 3},
+			currency="INR",
+			company_currency="INR",
 		)
-		by_weight = frappe._dict(
-			calculate_based_on="Net Weight", get_shipping_amount_from_rules=lambda value: value
-		)
+		by_total = FakeShippingRule(calculate_based_on="Net Total")
+		by_weight = FakeShippingRule(calculate_based_on="Net Weight")
 		self.assertEqual(charge_without(by_total, doc, NoItems()), 50)
 		self.assertEqual(charge_without(by_weight, doc, NoItems()), 5)
 
 	def test_charge_without_in_the_documents_currency(self):
-		doc = frappe._dict(
-			items=[frappe._dict(item_code="A")], currency="USD", company_currency="INR", conversion_rate=3
-		)
-		fixed = frappe._dict(calculate_based_on="Fixed", shipping_amount=100)
+		doc = unsaved_order({"item_code": "A"}, currency="USD", company_currency="INR", conversion_rate=3)
+		fixed = FakeShippingRule(calculate_based_on="Fixed", shipping_amount=100)
 		self.assertEqual(charge_without(fixed, doc, NoItems()), 33.33)
 
 	def test_charge_without_on_a_hooked_basis_asks_the_hook(self):
-		lines = [frappe._dict(item_code="A"), frappe._dict(item_code="B")]
-		doc = frappe._dict(items=lines, currency="INR", company_currency="INR")
-		calls = []
+		doc = unsaved_order({"item_code": "A"}, {"item_code": "B"}, currency="INR", company_currency="INR")
+		calls: list[list[SellingLine]] = []
 
-		def charge_for_lines(rule, document, priced):
+		def charge_for_lines(_rule: object, _doc: "SellingDocument", priced: "list[SellingLine]") -> float:
 			calls.append(priced)
 			return 12.5
 
 		for basis in ("Table Rate", "Carrier Rate"):
-			rule = frappe._dict(name="R", calculate_based_on=basis, shipping_amount=999)
+			rule = FakeShippingRule(name="R", calculate_based_on=basis, shipping_amount=999)
 			with (
 				patch("frappe.get_hooks", return_value=["shipping.charge_for_lines"]),
 				patch("frappe.get_attr", return_value=charge_for_lines),
 			):
 				self.assertEqual(charge_without(rule, doc, NoItems()), 12.5)
-		self.assertEqual(calls, [lines, lines])
+		self.assertEqual(calls, [doc.items, doc.items])
 
 	def test_charge_without_on_a_hooked_basis_without_the_hook_refuses(self):
-		doc = frappe._dict(items=[frappe._dict(item_code="A")], currency="INR", company_currency="INR")
-		rule = frappe._dict(name="R", calculate_based_on="Table Rate", shipping_amount=999)
+		doc = unsaved_order({"item_code": "A"}, currency="INR", company_currency="INR")
+		rule = FakeShippingRule(name="R", calculate_based_on="Table Rate", shipping_amount=999)
 		with patch("frappe.get_hooks", return_value=[]), self.assertRaises(frappe.ValidationError):
 			charge_without(rule, doc, NoItems())
 

@@ -5,8 +5,15 @@ Quotation to Sales Order, and unchanged upstream behaviour when no store resolve
 Host → store resolution is exercised end-to-end by frappe-public-site-router's tests,
 the app that implements the webshop_store_resolver hook."""
 
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, cast
+from unittest.mock import patch
+
 import frappe
+from erpnext.selling.doctype.quotation.quotation import make_sales_order
 from frappe.tests.utils import FrappeTestCase
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 from webshop.patches.add_webshop_store_to_orders import execute as run_order_store_patch
 from webshop.tests import schema
 from webshop.webshop.doctype.webshop_settings.webshop_settings import get_shopping_cart_settings
@@ -14,11 +21,16 @@ from webshop.webshop.store import (
 	apply_store_terms,
 	get_current_store,
 	get_document_store_settings,
+	get_request_store_any,
 	is_multi_store,
 	overlay_store,
 	public_route,
 	public_routes,
 )
+
+if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation.quotation import Quotation
+	from webshop.webshop.doctype.webshop_store.webshop_store import WebshopStore
 
 test_dependencies = ["Price List", "Customer Group", "Currency Exchange"]
 
@@ -30,10 +42,10 @@ class TestWebshopStoreSchema(schema.SchemaCase):
 HUB = "_Test 3S Hub Store"
 
 
-def make_store(name, company, price_list, **extra):
+def make_store(name: str, company: str, price_list: str, **extra: object) -> "WebshopStore":
 	if frappe.db.exists("Webshop Store", name):
 		frappe.delete_doc("Webshop Store", name, force=True)
-	return frappe.get_doc(
+	store = frappe.get_doc(
 		{
 			"doctype": "Webshop Store",
 			"store_name": name,
@@ -44,7 +56,28 @@ def make_store(name, company, price_list, **extra):
 			"quotation_series": "_T-Quotation-",
 			**extra,
 		}
-	).insert()
+	)
+	return cast("WebshopStore", store.insert())
+
+
+def make_store_quotation(store: str) -> "Quotation":
+	from erpnext.selling.doctype.quotation.test_quotation import make_quotation
+
+	quotation: Quotation = make_quotation(company="_Test Company", do_not_submit=True)
+	quotation.set("webshop_store", store)
+	if quotation.is_new():
+		quotation.insert(ignore_permissions=True)
+	else:
+		quotation.save()
+	return quotation
+
+
+def on_shop_host() -> None:
+	frappe.local.request = Request(EnvironBuilder(base_url="http://shop.test/").get_environ())
+
+
+def drop_prefix(route: str) -> str:
+	return route.removeprefix("zx/")
 
 
 class TestWebshopStore(FrappeTestCase):
@@ -78,36 +111,26 @@ class TestWebshopStore(FrappeTestCase):
 
 	def test_overlay_does_not_leak_into_cached_settings(self):
 		overlay_store(frappe.get_cached_doc("Webshop Settings"), self.store)
-		self.assertEqual(frappe.get_cached_doc("Webshop Settings").company, "_Test Company")
-
-	def make_store_quotation(self, store):
-		from erpnext.selling.doctype.quotation.test_quotation import make_quotation
-
-		quotation = make_quotation(company="_Test Company", do_not_submit=True)
-		quotation.webshop_store = store
-		quotation.insert(ignore_permissions=True) if quotation.is_new() else quotation.save()
-		return quotation
+		self.assertEqual(frappe.get_cached_doc("Webshop Settings").get("company"), "_Test Company")
 
 	def test_document_store_settings(self):
 		base = frappe.get_doc("Webshop Settings")
-		quotation = self.make_store_quotation(HUB)
+		quotation = make_store_quotation(HUB)
 		self.assertEqual(get_document_store_settings(base, "Quotation", quotation.name).webshop_store, HUB)
 		self.assertIs(get_document_store_settings(base, "Sales Invoice", quotation.name), base)
 		quotation.db_set("webshop_store", None)
 		self.assertIs(get_document_store_settings(base, "Quotation", quotation.name), base)
 
 	def test_disabled_store_is_not_used_for_documents(self):
-		quotation = self.make_store_quotation(HUB)
+		quotation = make_store_quotation(HUB)
 		frappe.db.set_value("Webshop Store", HUB, "enabled", 0)
 		base = frappe.get_doc("Webshop Settings")
 		self.assertIs(get_document_store_settings(base, "Quotation", quotation.name), base)
 
 	def test_store_is_carried_to_sales_order(self):
-		from erpnext.selling.doctype.quotation.quotation import make_sales_order
-
-		quotation = self.make_store_quotation(HUB)
+		quotation = make_store_quotation(HUB)
 		quotation.submit()
-		self.assertEqual(make_sales_order(quotation.name).webshop_store, HUB)
+		self.assertEqual(make_sales_order(str(quotation.name)).get("webshop_store"), HUB)
 
 	def test_no_request_means_upstream_settings(self):
 		frappe.local.request = None
@@ -126,16 +149,11 @@ class TestWebshopStore(FrappeTestCase):
 		)
 
 	def test_public_route_applies_each_resolver_and_keeps_a_leading_slash(self):
-		from unittest.mock import patch
-
-		from werkzeug.test import EnvironBuilder
-		from werkzeug.wrappers import Request
-
-		frappe.local.request = Request(EnvironBuilder(base_url="http://shop.test/").get_environ())
+		on_shop_host()
 		try:
 			with (
 				patch("frappe.get_hooks", return_value=["resolver"]),
-				patch("frappe.get_attr", return_value=lambda route: route.removeprefix("zx/")),
+				patch("frappe.get_attr", return_value=drop_prefix),
 			):
 				self.assertEqual(public_route("zx/etsy-mug"), "etsy-mug")
 				self.assertEqual(public_route("/zx/etsy-mug"), "/etsy-mug")
@@ -144,31 +162,19 @@ class TestWebshopStore(FrappeTestCase):
 			frappe.local.request = None
 
 	def test_request_store_lookups(self):
-		from unittest.mock import patch
-
-		from werkzeug.test import EnvironBuilder
-		from werkzeug.wrappers import Request
-
-		from webshop.webshop.store import get_request_store_any
-
 		get_hooks, get_attr = frappe.get_hooks, frappe.get_attr
 
-		def resolving_to(store):
+		def resolving_to(store: str | None):
 			# Only the resolver hook is faked: Frappe's own queries read other hooks (filters_config) meanwhile.
-			return (
-				patch(
-					"frappe.get_hooks",
-					side_effect=lambda hook=None, *args, **kwargs: (
-						["resolver"] if hook == "webshop_store_resolver" else get_hooks(hook, *args, **kwargs)
-					),
-				),
-				patch(
-					"frappe.get_attr",
-					side_effect=lambda path: (lambda: store) if path == "resolver" else get_attr(path),
-				),
-			)
+			def hooks(hook: str | None = None, *args: Any, **kwargs: Any) -> object:
+				return ["resolver"] if hook == "webshop_store_resolver" else get_hooks(hook, *args, **kwargs)
 
-		frappe.local.request = Request(EnvironBuilder(base_url="http://shop.test/").get_environ())
+			def attr(path: str) -> Callable[[], object]:
+				return (lambda: store) if path == "resolver" else get_attr(path)
+
+			return patch("frappe.get_hooks", side_effect=hooks), patch("frappe.get_attr", side_effect=attr)
+
+		on_shop_host()
 		try:
 			hooks, attr = resolving_to(HUB)
 			with hooks, attr:
@@ -195,35 +201,35 @@ class TestWebshopStore(FrappeTestCase):
 		second = make_store("_Test Second Hub Store", "_Test Company 1", "_Test Price List")
 		self.assertEqual(second.company, self.store.company)
 		base = frappe.get_doc("Webshop Settings")
-		quotation = self.make_store_quotation(second.name)
+		quotation = make_store_quotation(str(second.name))
 		self.assertEqual(
 			get_document_store_settings(base, "Quotation", quotation.name).webshop_store, second.name
 		)
 
 	def test_store_order_terms_reach_the_sales_order(self):
-		from erpnext.selling.doctype.quotation.quotation import make_sales_order
-
 		self.store.db_set("order_terms", "<p>Ship it USPS.</p>")
-		settings = overlay_store(frappe.get_doc("Webshop Settings"), frappe.get_doc("Webshop Store", HUB))
+		store = cast("WebshopStore", frappe.get_doc("Webshop Store", HUB))
+		settings = overlay_store(frappe.get_doc("Webshop Settings"), store)
 		self.assertEqual(settings.order_terms, "<p>Ship it USPS.</p>")
 
-		quotation = self.make_store_quotation(HUB)
+		quotation = make_store_quotation(HUB)
 		apply_store_terms(quotation, settings)
 		self.assertEqual(quotation.terms, "<p>Ship it USPS.</p>")
 		quotation.save()
 		quotation.submit()
-		self.assertEqual(make_sales_order(quotation.name).terms, "<p>Ship it USPS.</p>")
+		self.assertEqual(make_sales_order(str(quotation.name)).terms, "<p>Ship it USPS.</p>")
 
 	def test_store_order_terms_never_replace_chosen_terms(self):
 		self.store.db_set("order_terms", "<p>Store.</p>")
-		settings = overlay_store(frappe.get_doc("Webshop Settings"), frappe.get_doc("Webshop Store", HUB))
-		quotation = self.make_store_quotation(HUB)
+		store = cast("WebshopStore", frappe.get_doc("Webshop Store", HUB))
+		settings = overlay_store(frappe.get_doc("Webshop Settings"), store)
+		quotation = make_store_quotation(HUB)
 		quotation.terms = "<p>Chosen.</p>"
 		apply_store_terms(quotation, settings)
 		self.assertEqual(quotation.terms, "<p>Chosen.</p>")
 
 	def test_no_store_terms_leaves_the_quotation_alone(self):
-		quotation = self.make_store_quotation(HUB)
+		quotation = make_store_quotation(HUB)
 		apply_store_terms(quotation, frappe.get_doc("Webshop Settings"))
 		self.assertFalse(quotation.get("terms"))
 
@@ -233,6 +239,7 @@ class TestWebshopStore(FrappeTestCase):
 		run_order_store_patch()
 		for doctype in ("Quotation", "Sales Order"):
 			field = frappe.get_meta(doctype).get_field("webshop_store")
+			assert field is not None
 			self.assertEqual((field.fieldtype, field.options, field.read_only), ("Link", "Webshop Store", 1))
 			self.assertEqual(
 				frappe.db.count("Custom Field", {"dt": doctype, "fieldname": "webshop_store"}), 1

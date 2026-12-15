@@ -3,6 +3,8 @@
 goods (ERPNext's Shipment, Delivery Note and invoice links, read through a stand-in for the database), and the
 order page's and emails' Shipments section."""
 
+from collections.abc import Callable
+from typing import cast
 from unittest.mock import patch
 
 import frappe
@@ -15,24 +17,30 @@ from webshop.webshop.shipment_tracking.tracking import (
 	webshop_shipments,
 )
 
-SHIPMENT = frappe._dict(
-	name="_T-SHIP-1",
-	carrier="_T-Carrier",
-	carrier_service="Express",
-	awb_number="_T-AWB-42",
-	tracking_url="https://track.example.com/_T-AWB-42",
-	tracking_status="In Progress",
-	pickup_date="2026-12-01",
-)
+SECTION = "webshop/templates/includes/order/shipments.html"
+SHIPMENT: dict[str, str | None] = {
+	"name": "_T-SHIP-1",
+	"carrier": "_T-Carrier",
+	"carrier_service": "Express",
+	"awb_number": "_T-AWB-42",
+	"tracking_url": "https://track.example.com/_T-AWB-42",
+	"tracking_status": "In Progress",
+	"pickup_date": "2026-12-01",
+}
 
 
-def database(**tables):
+def database(**tables: list[object]) -> Callable[..., list[object]]:
 	"""A ``frappe.get_all`` that answers each doctype from ``tables`` (keyed by doctype, spaces as underscores)."""
 
-	def get_all(doctype, **kwargs):
+	def get_all(doctype: str, **_kwargs: object) -> list[object]:
 		return tables.get(doctype.replace(" ", "_"), [])
 
 	return get_all
+
+
+def section(shipments: list[dict[str, str | None]]) -> str:
+	"""The order page's Shipments section for ``shipments``."""
+	return str(frappe.render_template(SECTION, {"shipments": shipments}))
 
 
 class TestShipmentTracking(FrappeTestCase):
@@ -48,9 +56,9 @@ class TestShipmentTracking(FrappeTestCase):
 		self.assertEqual(rows.call_args.kwargs["filters"]["against_sales_order"], ["in", ["_T-SO-1"]])
 
 	def test_an_invoices_delivery_notes_billed_or_of_its_orders(self):
-		lines = [
-			frappe._dict(sales_order="_T-SO-1", delivery_note=None),
-			frappe._dict(sales_order=None, delivery_note="_T-DN-2"),
+		lines: list[object] = [
+			{"sales_order": "_T-SO-1", "delivery_note": None},
+			{"sales_order": None, "delivery_note": "_T-DN-2"},
 		]
 		get_all = database(Sales_Invoice_Item=lines, Delivery_Note_Item=["_T-DN-1"])
 		with patch.object(tracking.frappe, "get_all", side_effect=get_all):
@@ -72,27 +80,18 @@ class TestShipmentTracking(FrappeTestCase):
 		self.assertEqual(document_shipments("Sales Invoice", "_T-SINV-NONE"), [])
 
 	def test_the_order_page_section(self):
-		html = frappe.render_template(
-			"webshop/templates/includes/order/shipments.html", {"shipments": [SHIPMENT]}
-		)
+		html = section([SHIPMENT])
 		self.assertIn('href="https://track.example.com/_T-AWB-42"', html)
 		self.assertIn("_T-AWB-42", html)
 		self.assertIn("_T-Carrier", html)
-		untracked = frappe._dict(SHIPMENT, tracking_url=None, tracking_status=None, pickup_date=None)
-		html = frappe.render_template(
-			"webshop/templates/includes/order/shipments.html", {"shipments": [untracked]}
-		)
+		untracked = {**SHIPMENT, "tracking_url": None, "tracking_status": None, "pickup_date": None}
+		html = section([untracked])
 		self.assertNotIn("href", html)
 		self.assertIn("_T-AWB-42", html)
-		self.assertEqual(
-			frappe.render_template(
-				"webshop/templates/includes/order/shipments.html", {"shipments": []}
-			).strip(),
-			"",
-		)
+		self.assertEqual(section([]).strip(), "")
 
 	def test_the_email_method_is_registered(self):
 		self.assertIn(
 			"webshop.webshop.shipment_tracking.tracking.webshop_shipments",
-			frappe.get_hooks("jinja")["methods"],
+			cast("dict[str, list[str]]", frappe.get_hooks("jinja"))["methods"],
 		)

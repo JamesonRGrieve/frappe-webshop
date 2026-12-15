@@ -1,8 +1,44 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fork (product options, issue #9): Website Item's Product Options and the selling lines' chosen options, created
-on install and by the ``add_product_options`` patch (idempotent: ``create_custom_fields`` updates them)."""
+on install and by the ``add_product_options`` patch (idempotent: ``create_custom_fields`` updates them).
+
+``OptionLine`` and ``OptionsDocument`` are a selling line and its document as the options read and write them; they
+exist for the type checker only."""
+
+from typing import TYPE_CHECKING
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+if TYPE_CHECKING:
+	from typing import Protocol
+
+	class OptionLine(Protocol):
+		"""A Quotation, Sales Order or Sales Invoice line with its chosen options."""
+
+		item_code: str
+		item_name: str
+		idx: int
+		qty: float
+		rate: float
+		price_list_rate: float
+		description: str | None
+		webshop_options: str | None
+		webshop_options_rate: float
+		webshop_options_base_rate: float | None
+
+		def precision(self, fieldname: str, /) -> int | None: ...
+
+	class OptionsDocument(Protocol):
+		"""A Quotation, Sales Order or Sales Invoice."""
+
+		doctype: str
+
+		@property
+		def items(self) -> list[OptionLine]: ...
+
+		def get(self, key: str, /) -> object: ...
+
+		def calculate_taxes_and_totals(self) -> None: ...
 
 PRODUCT_OPTIONS = "product_options"
 OPTIONS = "webshop_options"

@@ -2,10 +2,17 @@
 """Fork (shipping discounts): ERPNext's Shipping Rule, its charge row written less the shipping discount the
 document's Pricing Rules give (``webshop.webshop.discounts.shipping``)."""
 
+from typing import TYPE_CHECKING, cast
+
 from erpnext.accounts.doctype.shipping_rule.shipping_rule import ShippingRule
 from webshop.webshop.discounts.shipping import discounted_charge
 
+if TYPE_CHECKING:
+	from webshop.webshop.discounts.fields import SellingDocument
+	from webshop.webshop.discounts.shipping import ChargingRule
+
 
 class WebshopShippingRule(ShippingRule):
-	def add_shipping_rule_to_tax_table(self, doc, shipping_amount):
-		super().add_shipping_rule_to_tax_table(doc, discounted_charge(self, doc, shipping_amount))
+	def add_shipping_rule_to_tax_table(self, doc: "SellingDocument", shipping_amount: float) -> None:
+		charge = discounted_charge(cast("ChargingRule", self), doc, shipping_amount)
+		super().add_shipping_rule_to_tax_table(doc, charge)

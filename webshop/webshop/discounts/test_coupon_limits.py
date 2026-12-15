@@ -2,6 +2,8 @@
 """Coupon limits (fork) against a real test site: eligible customers and emails, and per-customer use limits on a
 code and across a rule's codes, enforced on Quotations, Sales Orders, Sales Invoices and the webshop cart."""
 
+from typing import TYPE_CHECKING, cast
+
 import frappe
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import make_sales_return
 from erpnext.accounts.doctype.sales_invoice.test_sales_invoice import create_sales_invoice
@@ -23,13 +25,19 @@ from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	make_coupon,
 )
 
+if TYPE_CHECKING:
+	from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice
+	from erpnext.selling.doctype.sales_order.sales_order import SalesOrder
+	from frappe.model.document import Document
+	from webshop.webshop.discounts.fields import LimitedCouponCode, LimitedPricingRule
+
 test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
 ALICE, BOB = "_Test Coupon Alice", "_Test Coupon Bob"
 
 
-def make_rule(**fields):
-	return frappe.get_doc(
+def make_rule(**fields: object) -> "LimitedPricingRule":
+	rule = frappe.get_doc(
 		{
 			"doctype": "Pricing Rule",
 			"title": "_Test Coupon Limit Rule",
@@ -43,11 +51,12 @@ def make_rule(**fields):
 			"coupon_code_based": 1,
 			**fields,
 		}
-	).insert()
+	)
+	return cast("LimitedPricingRule", rule.insert())
 
 
-def make_code(code, rule, **fields):
-	return frappe.get_doc(
+def make_code(code: str, rule: "LimitedPricingRule", **fields: object) -> "LimitedCouponCode":
+	coupon = frappe.get_doc(
 		{
 			"doctype": "Coupon Code",
 			"coupon_name": code,
@@ -56,10 +65,11 @@ def make_code(code, rule, **fields):
 			"pricing_rule": rule.name,
 			**fields,
 		}
-	).insert()
+	)
+	return cast("LimitedCouponCode", coupon.insert())
 
 
-def make_customer(name, email=None):
+def make_customer(name: str, email: str | None = None) -> str:
 	if not frappe.db.exists("Customer", name):
 		frappe.get_doc(
 			{
@@ -73,8 +83,8 @@ def make_customer(name, email=None):
 	return name
 
 
-def order(customer, code, submit=True, **fields):
-	so = make_sales_order(customer=customer, do_not_save=True)
+def order(customer: str, code: str, submit: bool = True, **fields: object) -> "SalesOrder":
+	so: SalesOrder = make_sales_order(customer=customer, do_not_save=True)
 	so.coupon_code = code
 	so.update(fields)
 	so.insert()
@@ -83,7 +93,9 @@ def order(customer, code, submit=True, **fields):
 	return so
 
 
-def stored(doctype, customer, code, sales_order=None, **fields):
+def stored(
+	doctype: str, customer: str, code: str, sales_order: str | None = None, **fields: object
+) -> "Document":
 	"""A submitted ``doctype`` (POS Invoice, or a consolidated Sales Invoice) as its stored row, written without its
 	controller: counting reads only these fields, and a real POS sale needs an open POS shift and stock."""
 	doc = frappe.get_doc(
@@ -114,15 +126,15 @@ def stored(doctype, customer, code, sales_order=None, **fields):
 	return doc
 
 
-def pos_invoice(customer, code):
+def pos_invoice(customer: str, code: str) -> "Document":
 	"""An unsaved POS Invoice, as its ``validate`` hook sees it."""
 	doc = frappe.new_doc("POS Invoice")
 	doc.update({"company": "_Test Company", "customer": customer, "coupon_code": code})
 	return doc
 
 
-def invoice(customer, code, submit=True):
-	si = create_sales_invoice(customer=customer, do_not_save=True)
+def invoice(customer: str, code: str, submit: bool = True) -> "SalesInvoice":
+	si: SalesInvoice = create_sales_invoice(customer=customer, do_not_save=True)
 	si.coupon_code = code
 	si.insert()
 	if submit:
@@ -228,7 +240,7 @@ class TestCouponLimits(FrappeTestCase):
 	def test_invoice_of_an_order_is_the_orders_use(self):
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		so = order(ALICE, "_TONCE")
-		si = frappe.get_doc(make_sales_invoice(so.name))
+		si = make_sales_invoice(str(so.name))
 		si.insert()
 		si.submit()
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
@@ -236,7 +248,7 @@ class TestCouponLimits(FrappeTestCase):
 	def test_return_is_neither_a_use_nor_checked(self):
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		si = invoice(ALICE, "_TONCE")
-		credit = frappe.get_doc(make_sales_return(si.name))
+		credit = make_sales_return(str(si.name))
 		credit.insert()
 		credit.submit()
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
@@ -259,9 +271,10 @@ class TestCouponLimits(FrappeTestCase):
 			enforce_coupon_limits.execute(pos_invoice(BOB, "_TFORALICE"))
 
 	def test_pos_invoice_hook_is_registered(self):
+		doc_events = cast("dict[str, dict[str, list[str]]]", frappe.get_hooks("doc_events"))
 		self.assertIn(
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
-			frappe.get_hooks("doc_events")["POS Invoice"]["validate"],
+			doc_events["POS Invoice"]["validate"],
 		)
 
 	def test_pos_return_is_not_a_use(self):
@@ -323,7 +336,7 @@ class TestCouponLimits(FrappeTestCase):
 
 
 class TestCartCouponLimits(StoreCartTestCase):
-	def store_code(self, **fields):
+	def store_code(self, **fields: object) -> "LimitedCouponCode":
 		code = make_coupon("_TCARTLIMIT", STORE_A)
 		code.update(fields)
 		code.save()
@@ -340,7 +353,7 @@ class TestCartCouponLimits(StoreCartTestCase):
 
 	def test_cart_refuses_a_spent_code(self):
 		self.store_code(maximum_use_per_customer=1)
-		customer = apply_in_store(STORE_A, "_TCARTLIMIT").party_name
+		customer = str(apply_in_store(STORE_A, "_TCARTLIMIT").party_name)
 		frappe.set_user("Administrator")
 		order(customer, "_TCARTLIMIT - " + STORE_A)
 		with self.assertRaises(CouponLimitReachedError):

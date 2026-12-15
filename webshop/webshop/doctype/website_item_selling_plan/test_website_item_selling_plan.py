@@ -15,4 +15,5 @@ class TestWebsiteItemSellingPlan(IntegrationTestCase):
 	def test_is_a_child_table_of_its_parent(self) -> None:
 		self.assertTrue(frappe.get_meta("Website Item Selling Plan").istable)
 		field = frappe.get_meta("Website Item").get_field("selling_plans")
+		assert field is not None
 		self.assertEqual((field.fieldtype, field.options), ("Table MultiSelect", "Website Item Selling Plan"))

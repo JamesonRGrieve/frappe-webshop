@@ -1,13 +1,160 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fork (discount limits): the fields the fork adds to ERPNext's Coupon Code and Pricing Rule, created on
-install and by the ``add_discount_limits`` patch (idempotent: ``create_custom_fields`` updates them)."""
+install and by the ``add_discount_limits`` patch (idempotent: ``create_custom_fields`` updates them).
+
+Their types: ``LimitedCouponCode``, ``LimitedPricingRule`` and ``LimitedPromotionalScheme`` are ERPNext's classes
+with these fields, and ``SellingDocument`` / ``SellingLine`` what the limits read and write on a Quotation, Sales
+Order, Sales Invoice or POS Invoice and its lines. Nothing here exists at run time; a document is cast to its type
+(``cast("LimitedPricingRule", doc)``)."""
+
+from typing import TYPE_CHECKING, Final
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+if TYPE_CHECKING:
+	from collections.abc import Mapping
+	from typing import Protocol
+
+	from erpnext.accounts.doctype.coupon_code.coupon_code import CouponCode
+	from erpnext.accounts.doctype.pricing_rule.pricing_rule import PricingRule
+	from erpnext.accounts.doctype.promotional_scheme.promotional_scheme import PromotionalScheme
+	from frappe.types import DF
+	from webshop.webshop.doctype.webshop_coupon_customer.webshop_coupon_customer import WebshopCouponCustomer
+	from webshop.webshop.doctype.webshop_discount_customer_group.webshop_discount_customer_group import (
+		WebshopDiscountCustomerGroup,
+	)
+	from webshop.webshop.doctype.webshop_discount_item.webshop_discount_item import WebshopDiscountItem
+	from webshop.webshop.doctype.webshop_discount_schedule.webshop_discount_schedule import (
+		WebshopDiscountSchedule,
+	)
+	from webshop.webshop.doctype.webshop_shipping_discount_item.webshop_shipping_discount_item import (
+		WebshopShippingDiscountItem,
+	)
+	from webshop.webshop.doctype.webshop_shipping_discount_rule.webshop_shipping_discount_rule import (
+		WebshopShippingDiscountRule,
+	)
+	from webshop.webshop.doctype.webshop_shipping_discount_zone.webshop_shipping_discount_zone import (
+		WebshopShippingDiscountZone,
+	)
+
+	class LimitedCouponCode(CouponCode):
+		webshop_store: DF.Link | None  # store-scoped codes (store.COUPON_STORE_FIELD)
+		maximum_use_per_customer: DF.Int
+		eligible_customers: DF.TableMultiSelect[WebshopCouponCustomer]
+		eligible_emails: DF.SmallText | None
+
+	class LimitedPricingRule(PricingRule):
+		maximum_use_per_customer: DF.Int
+		shipping_discount: DF.Literal["", "Free Shipping", "Percentage", "Amount"]
+		shipping_discount_value: DF.Float
+		shipping_discount_cap: DF.Currency
+		max_shipping_charge: DF.Currency
+		shipping_discount_rules: DF.TableMultiSelect[WebshopShippingDiscountRule]
+		shipping_discount_zones: DF.Table[WebshopShippingDiscountZone]
+		shipping_discount_items: DF.Table[WebshopShippingDiscountItem]
+		eligible_customers: DF.TableMultiSelect[WebshopCouponCustomer]
+		eligible_customer_groups: DF.TableMultiSelect[WebshopDiscountCustomerGroup]
+		excluded_customer_groups: DF.TableMultiSelect[WebshopDiscountCustomerGroup]
+		new_customers_only: DF.Check
+		minimum_customer_orders: DF.Int
+		maximum_discount_amount: DF.Currency
+		spread_discount_amount: DF.Currency
+		maximum_discounted_qty: DF.Float
+		discounted_qty_order: DF.Literal["", "Cheapest First", "Dearest First", "Each Line"]
+		fixed_price_set_qty: DF.Float
+		fixed_price_set_price: DF.Currency
+		fixed_price_set_order: DF.Literal["", "Cheapest First", "Dearest First"]
+		fixed_price_set_repeat: DF.Check
+		shared_use_limit: DF.Int
+		exclusive_discount: DF.Check
+		stop_further_rules: DF.Check
+		excluded_items: DF.Table[WebshopDiscountItem]
+		discount_schedule: DF.Table[WebshopDiscountSchedule]
+		required_shipping_rules: DF.TableMultiSelect[WebshopShippingDiscountRule]
+		required_shipping_zones: DF.Table[WebshopShippingDiscountZone]
+
+	class LimitedPromotionalScheme(PromotionalScheme):
+		eligible_customers: DF.TableMultiSelect[WebshopCouponCustomer]
+		eligible_customer_groups: DF.TableMultiSelect[WebshopDiscountCustomerGroup]
+		excluded_customer_groups: DF.TableMultiSelect[WebshopDiscountCustomerGroup]
+		new_customers_only: DF.Check
+		minimum_customer_orders: DF.Int
+		maximum_use_per_customer: DF.Int
+
+	class SellingLine(Protocol):
+		"""A line of a Quotation, Sales Order, Sales Invoice or POS Invoice. ``get`` reads a field only some of
+		them have (an invoice line's ``sales_order``)."""
+
+		name: str | None
+		item_code: str
+		qty: float
+		stock_qty: float
+		uom: str
+		conversion_factor: float
+		rate: float
+		price_list_rate: float
+		rate_with_margin: float
+		discount_percentage: float
+		discount_amount: float
+		amount: float
+		base_net_amount: float
+		total_weight: float
+		pricing_rules: str | None
+		is_free_item: bool | int
+
+		def get(self, key: str, /) -> object: ...
+
+		def precision(self, fieldname: str, /) -> int | None: ...
+
+	class AppliedRule(Protocol):
+		"""A row of a selling document's ``pricing_rules`` (ERPNext's Pricing Rule Detail)."""
+
+		pricing_rule: str
+
+	class SellingDocument(Protocol):
+		"""A Quotation, Sales Order, Sales Invoice or POS Invoice. ``get`` reads a field only some of them have
+		(``is_return``, ``customer``, ``payment_schedule``, ...)."""
+
+		doctype: str
+		name: str | None
+		currency: str
+		company_currency: str
+		conversion_rate: float
+		coupon_code: str | None
+		shipping_rule: str | None
+		total: float
+		total_qty: float
+		discount_amount: float
+		additional_discount_percentage: float
+
+		@property
+		def items(self) -> list[SellingLine]: ...
+
+		@property
+		def pricing_rules(self) -> list[AppliedRule]: ...
+
+		def get(self, key: str, /) -> object: ...
+
+		def set(self, key: str, value: object, /) -> None: ...
+
+		def remove(self, row: SellingLine, /) -> None: ...
+
+		def is_new(self) -> bool: ...
+
+		def precision(self, fieldname: str, /) -> int | None: ...
+
+		def get_shipping_address(self) -> Mapping[str, object] | None: ...
+
+		def calculate_taxes_and_totals(self) -> None: ...
+
+		def validate_all_documents_schedule(self) -> None: ...
 
 FREE_SHIPPING, PERCENTAGE, AMOUNT = "Free Shipping", "Percentage", "Amount"
 SHIPPING_DISCOUNTS = (FREE_SHIPPING, PERCENTAGE, AMOUNT)
 # Which units a rule's limited quantity, or its fixed-price sets, take (card 407).
-CHEAPEST_FIRST, DEAREST_FIRST, EACH_LINE = "Cheapest First", "Dearest First", "Each Line"
+CHEAPEST_FIRST: Final = "Cheapest First"
+DEAREST_FIRST: Final = "Dearest First"
+EACH_LINE: Final = "Each Line"
 UNIT_ORDERS = (CHEAPEST_FIRST, DEAREST_FIRST)
 
 PER_CUSTOMER_DESCRIPTION = (
@@ -298,7 +445,7 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 
 
 # Issue #1: when and with what a rule applies beyond ERPNext's own conditions (``rule_conditions``).
-WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+WEEKDAYS: Final = ("Monday","Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 PRICING_RULE_CONDITION_FIELDS = [
 	{
 		"fieldname": "webshop_conditions_section",

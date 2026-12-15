@@ -1,9 +1,46 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fork (subscriptions, issue #11): Website Item's selling plans, the selling lines' plan, the Sales Order line's
 Subscription and the Subscription's order, created on install and by the ``add_subscriptions`` patch (idempotent:
-``create_custom_fields`` updates them)."""
+``create_custom_fields`` updates them).
+
+``PlanLine`` and ``PlanDocument`` are a selling line and its document as the plans read and write them; they exist
+for the type checker only."""
+
+from typing import TYPE_CHECKING
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+if TYPE_CHECKING:
+	from typing import Protocol
+
+	from webshop.webshop.product_options.fields import OptionLine
+
+	class PlanLine(OptionLine, Protocol):
+		"""A Quotation, Sales Order or Sales Invoice line, perhaps bought on a selling plan."""
+
+		name: str | None
+		warehouse: str | None
+		webshop_selling_plan: str | None
+		webshop_subscription: str | None
+
+		def get(self, key: str, /) -> object: ...
+
+		def db_set(self, fieldname: str, value: object, /) -> None: ...
+
+	class PlanDocument(Protocol):
+		"""A Quotation, Sales Order or Sales Invoice."""
+
+		doctype: str
+		name: str | None
+		company: str
+		currency: str
+
+		@property
+		def items(self) -> list[PlanLine]: ...
+
+		def get(self, key: str, /) -> object: ...
+
+		def calculate_taxes_and_totals(self) -> None: ...
 
 SELLING_PLANS = "selling_plans"
 LINE_PLAN = "webshop_selling_plan"

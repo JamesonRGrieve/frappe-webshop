@@ -6,6 +6,7 @@ own store's codes, and the migration patch is idempotent.
 The request → store resolver belongs to another app (frappe-public-site-router), so the cart tests
 substitute only that seam; everything else runs against the real database."""
 
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
@@ -20,7 +21,11 @@ from webshop.webshop.crud_events.quotation import validate_shopping_cart_items
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
 from webshop.webshop.doctype.website_item.website_item import make_website_item
 from webshop.webshop.shopping_cart.cart import apply_coupon_code, update_cart
-from webshop.webshop.store import COUPON_TABLE
+from webshop.webshop.store import COUPON_TABLE, unique_code_index
+
+if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation.quotation import Quotation
+	from webshop.webshop.discounts.fields import LimitedCouponCode
 
 test_dependencies = ["Price List", "Customer Group", "Currency Exchange", "Item"]
 
@@ -29,12 +34,12 @@ STORE_B = "_Test Coupon Store B"
 CART_USER = "test_coupon_cart_user@example.com"
 STORE_RESOLVERS = (
 	"webshop.webshop.store.get_current_store",
-	"webshop.webshop.crud_events.quotation.validate_shopping_cart_items.get_current_store",
+	f"{validate_shopping_cart_items.__name__}.get_current_store",
 )
 
 
-def make_coupon(code, store=None, name=None):
-	return frappe.get_doc(
+def make_coupon(code: str, store: str | None = None, name: str | None = None) -> "LimitedCouponCode":
+	coupon = frappe.get_doc(
 		{
 			"doctype": "Coupon Code",
 			"coupon_name": name or (f"{code} - {store}" if store else code),
@@ -43,10 +48,20 @@ def make_coupon(code, store=None, name=None):
 			"from_external_ecomm_platform": 1,
 			"webshop_store": store,
 		}
-	).insert()
+	)
+	return cast("LimitedCouponCode", coupon.insert())
 
 
-def make_cart(store):
+def website_item_of(item_code: str) -> str:
+	"""``item_code``'s Website Item, made if it has none."""
+	web_item = frappe.db.get_value("Website Item", {"item_code": item_code})
+	if web_item:
+		return str(web_item)
+	made: list[str] = make_website_item(frappe.get_cached_doc("Item", item_code))
+	return made[0]
+
+
+def make_cart(store: str | None) -> None:
 	"""A cart of CART_USER's on ``store``'s host (None: a site without stores) holding one of its items."""
 	if not frappe.db.get_value(
 		"Item Price", {"price_list": "_Test Price List India", "item_code": "_Test Item"}
@@ -59,30 +74,30 @@ def make_cart(store):
 				"price_list_rate": 10,
 			}
 		).insert()
-	web_item = frappe.db.get_value("Website Item", {"item_code": "_Test Item"})
-	if not web_item:
-		web_item = make_website_item(frappe.get_cached_doc("Item", "_Test Item"))[0]
-	frappe.db.set_value("Website Item", web_item, "webshop_store", store)
+	frappe.db.set_value("Website Item", website_item_of("_Test Item"), "webshop_store", store)
 	if not frappe.db.exists("User", CART_USER):
-		frappe.get_doc(
+		user = frappe.new_doc("User")
+		user.update(
 			{
-				"doctype": "User",
 				"user_type": "Website User",
 				"email": CART_USER,
 				"send_welcome_email": 0,
 				"first_name": "Coupon Cart",
 			}
-		).insert(ignore_permissions=True).add_roles("Customer")
+		)
+		user.insert(ignore_permissions=True)
+		user.add_roles("Customer")
 	frappe.set_user(CART_USER)
 	update_cart("_Test Item", 1)
 
 
-def apply_in_store(store, code):
+def apply_in_store(store: str | None, code: str) -> "Quotation":
 	"""``code`` applied to CART_USER's cart on ``store``'s host: its quotation."""
 	with patch(STORE_RESOLVERS[0], return_value=store), patch(STORE_RESOLVERS[1], return_value=store):
 		frappe.local.shopping_cart_settings = None
 		make_cart(store)
-		return apply_coupon_code(code, None)
+		quotation: Quotation = apply_coupon_code(code, None)
+		return quotation
 
 
 class StoreCartTestCase(FrappeTestCase):
@@ -117,7 +132,8 @@ class TestCouponCodeStore(StoreCartTestCase):
 	def tearDownClass(cls):
 		# the patch tests' DDL commits implicitly, so setUp's stores outlive the rollback
 		for store in (STORE_A, STORE_B):
-			frappe.delete_doc_if_exists("Webshop Store", store, force=True)
+			if frappe.db.exists("Webshop Store", store):
+				frappe.delete_doc("Webshop Store", store, force=True)
 		frappe.db.commit()
 
 	# uniqueness
@@ -153,7 +169,8 @@ class TestCouponCodeStore(StoreCartTestCase):
 
 	def test_code_less_coupon_is_not_checked(self):
 		# A document without a code has nothing to clash with.
-		self.assertIsNone(validate_store_unique.execute(frappe._dict(coupon_code="", name="_TBLANK")))
+		blank = frappe.get_doc({"doctype": "Coupon Code", "coupon_code": "", "name": "_TBLANK"})
+		self.assertIsNone(validate_store_unique.execute(blank))
 
 	def test_coupon_name_stays_unique(self):
 		make_coupon("_TSAVE10", STORE_A, name="_TSAVE10 shared name")
@@ -196,16 +213,18 @@ class TestCouponCodeStore(StoreCartTestCase):
 		with patch(STORE_RESOLVERS[0], return_value=STORE_A), patch(STORE_RESOLVERS[1], return_value=STORE_A):
 			frappe.local.shopping_cart_settings = None
 			make_cart(STORE_A)
-			quotation = apply_coupon_code("_TSAVE10", "_TREF")
+			quotation: Quotation = apply_coupon_code("_TSAVE10", "_TREF")
 		self.assertEqual(quotation.referral_sales_partner, partner.name)
 
 	# migration
 	def test_patch_is_idempotent(self):
 		run_coupon_patch()
 		run_coupon_patch()
-		self.assertIsNone(frappe.db.get_column_index(COUPON_TABLE, "coupon_code", unique=True))
-		self.assertTrue(frappe.get_meta("Coupon Code").has_field("webshop_store"))
-		self.assertEqual(frappe.get_meta("Coupon Code").get_field("coupon_code").unique, 0)
+		self.assertIsNone(unique_code_index())
+		meta = frappe.get_meta("Coupon Code")
+		self.assertTrue(meta.has_field("webshop_store"))
+		field = meta.get_field("coupon_code")
+		self.assertEqual(field.unique if field else None, 0)
 		self.assertEqual(
 			frappe.db.count(
 				"Property Setter",
@@ -216,6 +235,6 @@ class TestCouponCodeStore(StoreCartTestCase):
 
 	def test_patch_drops_a_restored_unique_index(self):
 		frappe.db.sql_ddl(f"ALTER TABLE `{COUPON_TABLE}` ADD UNIQUE INDEX coupon_code (coupon_code)")
-		self.assertIsNotNone(frappe.db.get_column_index(COUPON_TABLE, "coupon_code", unique=True))
+		self.assertIsNotNone(unique_code_index())
 		run_coupon_patch()
-		self.assertIsNone(frappe.db.get_column_index(COUPON_TABLE, "coupon_code", unique=True))
+		self.assertIsNone(unique_code_index())

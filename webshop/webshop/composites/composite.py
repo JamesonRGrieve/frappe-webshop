@@ -14,16 +14,68 @@ them); a draft Quotation, Sales Order or Sales Invoice that loses one of them lo
 ``cart.update_cart``). The cart, the order page and the "Webshop Grouped" print formats show each composite as one
 row under its name with the sum of its lines (``webshop_composite_group``)."""
 
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+
 import frappe
 from frappe import _
-from frappe.utils import flt, fmt_money
+from frappe.utils.data import flt, fmt_money
 from webshop.webshop.composites.fields import CHOICES, COMPOSITE_ID, COMPOSITE_ITEM, UNIT_QTY
 from webshop.webshop.shopping_cart import cart
 
+if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation.quotation import Quotation
+	from frappe.model.document import Document
+	from webshop.webshop.composites.fields import CompositeDocument, CompositeLine
 
-def slots_of(web_item):
-	"""``web_item``'s slots in order: slot → (required, its choice rows)."""
-	slots = {}
+
+@dataclass(frozen=True)
+class Part:
+	"""One of a slot's choices: an item and its quantity per product."""
+
+	item_code: str
+	qty: float
+
+
+@dataclass(frozen=True)
+class ShownChoice:
+	"""A slot's choice, as the product page shows it."""
+
+	item_code: str
+	item_name: str
+	qty: float
+
+
+@dataclass(frozen=True)
+class ShownSlot:
+	"""A slot, as the product page shows it."""
+
+	slot: str
+	required: bool
+	choices: list[ShownChoice]
+
+
+@dataclass(frozen=True)
+class Group:
+	"""A composite in a document, shown as one row."""
+
+	composite_id: str
+	name: str
+	route: str | None
+	lines: list["CompositeLine"]
+	qty: float
+	amount: float
+	formatted_amount: str
+
+
+type Slots = dict[str, tuple[bool, list[Part]]]
+
+
+def slots_of(web_item: str) -> Slots:
+	"""``web_item``'s slots in order: slot → (required, its choices)."""
+	slots: Slots = {}
 	rows = frappe.get_all(
 		"Webshop Composite Choice",
 		filters={"parent": web_item, "parenttype": "Website Item", "parentfield": CHOICES},
@@ -31,118 +83,122 @@ def slots_of(web_item):
 		order_by="idx",
 	)
 	for row in rows:
-		required, choices = slots.get(row.slot, (False, []))
-		slots[row.slot] = (required or bool(row.required), [*choices, row])
+		slot = str(row["slot"])
+		required, choices = slots.get(slot, (False, []))
+		part = Part(item_code=str(row["item_code"]), qty=flt(cast("float | None", row["qty"])) or 1)
+		slots[slot] = (required or bool(row["required"]), [*choices, part])
 	return slots
 
 
-def composite_of(item_code):
+def composite_of(item_code: str) -> str | None:
 	"""The composite Website Item whose own Item is ``item_code``, or None."""
 	web_item = frappe.db.get_value("Website Item", {"item_code": item_code}, "name")
-	return web_item if web_item and slots_of(web_item) else None
+	return str(web_item) if web_item and slots_of(str(web_item)) else None
 
 
-def webshop_composite_slots(item_code):
+def webshop_composite_slots(item_code: str) -> list[ShownSlot]:
 	"""Jinja (the product page): the composite's slots, each with its choices' names."""
 	web_item = composite_of(item_code)
 	if not web_item:
 		return []
 	return [
-		frappe._dict(
+		ShownSlot(
 			slot=slot,
 			required=required,
 			choices=[
-				frappe._dict(
-					item_code=row.item_code,
-					item_name=frappe.get_cached_value("Item", row.item_code, "item_name"),
-					qty=flt(row.qty) or 1,
+				ShownChoice(
+					item_code=part.item_code,
+					item_name=str(frappe.get_cached_value("Item", part.item_code, "item_name")),
+					qty=part.qty,
 				)
-				for row in choices
+				for part in choices
 			],
 		)
 		for slot, (required, choices) in slots_of(web_item).items()
 	]
 
 
-def pick(web_item, chosen):
-	"""``chosen`` (slot → item code) checked against ``web_item``'s slots: the picked rows. A required slot left
+def pick(web_item: str, chosen: Mapping[str, object]) -> list[Part]:
+	"""``chosen`` (slot → item code) checked against ``web_item``'s slots: the picked parts. A required slot left
 	empty, an unknown slot or an item not among the slot's choices refuses."""
 	slots = slots_of(web_item)
 	unknown = set(chosen) - set(slots)
 	if unknown:
 		frappe.throw(_("{0} is not a part of this product.").format(", ".join(sorted(unknown))))
-	picked = []
+	picked: list[Part] = []
 	for slot, (required, choices) in slots.items():
 		item_code = chosen.get(slot)
 		if not item_code:
 			if required:
 				frappe.throw(_("Choose {0}.").format(slot), title=_("Missing Part"))
 			continue
-		row = next((row for row in choices if row.item_code == item_code), None)
-		if not row:
+		part = next((part for part in choices if part.item_code == item_code), None)
+		if not part:
 			frappe.throw(_("{0}: {1} is not one of its choices.").format(slot, item_code))
-		picked.append(row)
+		picked.append(part)
 	if not picked:
 		frappe.throw(_("Choose the parts of this product."))
 	return picked
 
 
 @frappe.whitelist(methods=["POST"])
-def add_composite_to_cart(item_code: str, choices: str | dict, qty: float = 1):
+def add_composite_to_cart(item_code: str, choices: str | dict[str, str], qty: float = 1) -> dict[str, str]:
 	"""The composite ``item_code``'s parts ``choices`` (slot → item code, JSON) put in the cart as one line each,
 	``qty`` products' worth, tied together. Its cart's name."""
 	web_item = composite_of(item_code)
 	if not web_item:
 		frappe.throw(_("{0} is not a composite product.").format(item_code))
-	chosen = frappe.parse_json(choices) if isinstance(choices, str) else choices
+	chosen: object = json.loads(choices) if isinstance(choices, str) else choices
 	if not isinstance(chosen, dict):
 		frappe.throw(_("Parts must be given by slot."))
-	picked = pick(web_item, chosen)
-	qty = flt(qty) or 1
+	picked = pick(web_item, cast("dict[str, object]", chosen))
+	products = flt(qty) or 1
 	composite_id = frappe.generate_hash(length=12)
-	quotation = cart._get_cart_quotation()
-	for row in picked:
-		unit_qty = flt(row.qty) or 1
-		warehouse = frappe.get_cached_value("Website Item", {"item_code": row.item_code}, "website_warehouse")
+	quotation = cast("Quotation", cart._get_cart_quotation())
+	for part in picked:
+		warehouse = frappe.get_cached_value(
+			"Website Item", {"item_code": part.item_code}, "website_warehouse"
+		)
 		quotation.append(
 			"items",
 			{
-				"item_code": row.item_code,
-				"qty": qty * unit_qty,
+				"item_code": part.item_code,
+				"qty": products * part.qty,
 				"warehouse": warehouse,
 				COMPOSITE_ID: composite_id,
 				COMPOSITE_ITEM: web_item,
-				UNIT_QTY: unit_qty,
+				UNIT_QTY: part.qty,
 			},
 		)
 	save_cart(quotation)
-	return {"name": quotation.name, "composite_id": composite_id}
+	return {"name": str(quotation.name), "composite_id": composite_id}
 
 
 @frappe.whitelist(methods=["POST"])
-def update_composite(composite_id: str, qty: float):
+def update_composite(composite_id: str, qty: float) -> dict[str, str | None]:
 	"""The cart's composite ``composite_id`` made ``qty`` products: each line its quantity per product times that;
 	0 removes the composite."""
-	quotation = cart._get_cart_quotation()
-	lines = [row for row in quotation.items if row.get(COMPOSITE_ID) == composite_id]
+	quotation = cast("Quotation", cart._get_cart_quotation())
+	selling = cast("CompositeDocument", quotation)
+	lines = [row for row in selling.items if row.webshop_composite_id == composite_id]
 	if not lines:
 		frappe.throw(_("That product is no longer in the cart."))
-	qty = flt(qty)
-	if qty <= 0:
-		quotation.set("items", [row for row in quotation.items if row.get(COMPOSITE_ID) != composite_id])
+	products = flt(qty)
+	if products <= 0:
+		selling.set("items", [row for row in selling.items if row.webshop_composite_id != composite_id])
 	else:
 		for row in lines:
-			row.qty = qty * (flt(row.get(UNIT_QTY)) or 1)
-	if not quotation.items:
+			row.qty = products * (flt(row.webshop_composite_unit_qty) or 1)
+	if not selling.items:
 		with cart.system_permissions():
 			quotation.delete()
 		cart.set_cart_count(None)
 		return {"name": None}
 	save_cart(quotation)
-	return {"name": quotation.name}
+	return {"name": str(quotation.name)}
 
 
-def save_cart(quotation):
+def save_cart(quotation: "Quotation") -> None:
 	cart.apply_cart_settings(quotation=quotation)
 	quotation.flags.ignore_permissions = True
 	quotation.payment_schedule = []
@@ -151,56 +207,58 @@ def save_cart(quotation):
 	cart.set_cart_count(quotation)
 
 
-def keep_groups_whole(doc, method=None):
+def keep_groups_whole(doc: "Document", _method: str | None = None) -> None:
 	"""Quotation, Sales Order and Sales Invoice ``before_validate``: a draft that lost a line of a composite loses
 	the rest of it."""
-	before = doc.get_doc_before_save() if doc.docstatus == 0 and not doc.is_new() else None
+	selling = cast("CompositeDocument", doc)
+	before = selling.get_doc_before_save() if selling.docstatus == 0 and not selling.is_new() else None
 	if not before:
 		return
-	counts = {}
-	for row in before.get("items") or []:
-		if row.get(COMPOSITE_ID):
-			counts[row.get(COMPOSITE_ID)] = counts.get(row.get(COMPOSITE_ID), 0) + 1
-	broken = set()
+	counts: dict[str, int] = {}
+	for row in before.items:
+		if row.webshop_composite_id:
+			counts[row.webshop_composite_id] = counts.get(row.webshop_composite_id, 0) + 1
+	broken: set[str] = set()
 	for composite_id, count in counts.items():
-		left = [row for row in doc.items if row.get(COMPOSITE_ID) == composite_id]
+		left = [row for row in selling.items if row.webshop_composite_id == composite_id]
 		if left and len(left) < count:
 			broken.add(composite_id)
 	if broken:
-		doc.set("items", [row for row in doc.items if row.get(COMPOSITE_ID) not in broken])
-		for idx, row in enumerate(doc.items, 1):
+		selling.set("items", [row for row in selling.items if row.webshop_composite_id not in broken])
+		for idx, row in enumerate(selling.items, 1):
 			row.idx = idx
 
 
-def refuse_bare_composites(doc, method=None):
+def refuse_bare_composites(doc: "Document", _method: str | None = None) -> None:
 	"""Quotation ``validate``: a composite's own Item isn't sold in the cart; its parts are."""
-	if doc.get("order_type") != "Shopping Cart":
+	selling = cast("CompositeDocument", doc)
+	if selling.get("order_type") != "Shopping Cart":
 		return
-	for row in doc.items:
-		if not row.get(COMPOSITE_ID) and composite_of(row.item_code):
+	for row in selling.items:
+		if not row.webshop_composite_id and composite_of(row.item_code):
 			message = _("Row #{0}: choose the parts of {1} on its page.")
 			frappe.throw(message.format(row.idx, frappe.bold(row.item_name)), title=_("Missing Part"))
 
 
-def webshop_composite_group(doc, row):
+def webshop_composite_group(doc: "CompositeDocument", row: "CompositeLine") -> Group | None:
 	"""Jinja (cart, order page, print): for the first line of a composite in ``doc``, the composite as one row
 	(name, its lines, products, amount); None for its other lines and for a line not of a composite."""
-	composite_id = row.get(COMPOSITE_ID)
+	composite_id = row.webshop_composite_id
 	if not composite_id:
 		return None
-	lines = [line for line in doc.items if line.get(COMPOSITE_ID) == composite_id]
+	lines = [line for line in doc.items if line.webshop_composite_id == composite_id]
 	if lines[0] is not row:
 		return None
-	fields = ["web_item_name", "route"]
-	web_item = frappe.db.get_value("Website Item", row.get(COMPOSITE_ITEM), fields, as_dict=True)
-	web_item = web_item or frappe._dict()
+	found = frappe.db.get_value(
+		"Website Item", row.webshop_composite_item, ["web_item_name", "route"], as_dict=True
+	)
 	amount = sum(flt(line.amount) for line in lines)
-	return frappe._dict(
+	return Group(
 		composite_id=composite_id,
-		name=web_item.web_item_name or row.get(COMPOSITE_ITEM),
-		route=web_item.route,
+		name=str(found and found["web_item_name"] or row.webshop_composite_item),
+		route=cast("str | None", found["route"]) if found else None,
 		lines=lines,
-		qty=flt(lines[0].qty) / (flt(lines[0].get(UNIT_QTY)) or 1),
+		qty=flt(lines[0].qty) / (flt(lines[0].webshop_composite_unit_qty) or 1),
 		amount=amount,
-		formatted_amount=fmt_money(amount, currency=doc.get("currency")),
+		formatted_amount=fmt_money(amount, currency=doc.currency or None),
 	)

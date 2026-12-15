@@ -14,10 +14,43 @@ so documents handled away from the store's host (order pages, payment callbacks)
 from the document, never from its company.
 
 Coupon codes are unique per store (``webshop_store`` on Coupon Code; empty = every store), so
-separate businesses can each run e.g. ``SAVE10``; a cart applies only its own store's codes."""
+separate businesses can each run e.g. ``SAVE10``; a cart applies only its own store's codes.
+
+``StoreSettings`` is Webshop Settings with a store's fields overlaid, for the type checker only."""
+
+from collections.abc import MutableMapping
+from typing import TYPE_CHECKING, Any, cast, overload
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+if TYPE_CHECKING:
+	from frappe.model.document import Document
+	from frappe.types import DF
+	from webshop.webshop.doctype.webshop_settings.webshop_settings import WebshopSettings
+	from webshop.webshop.doctype.webshop_store.webshop_store import WebshopStore
+	from webshop.webshop.doctype.website_item_store.website_item_store import WebsiteItemStore
+
+	class StoreSettings(WebshopSettings):
+		"""Webshop Settings as a store sees them: its business fields overlaid (``STORE_FIELDS``)."""
+
+		enabled: DF.Check
+		company: DF.Link
+		price_list: DF.Link
+		default_customer_group: DF.Link
+		quotation_series: DF.Data
+		save_quotations_as_draft: DF.Check
+		enable_checkout: DF.Check
+		payment_success_url: DF.Data | None
+		payment_gateway_account: DF.Link | None
+		show_price: DF.Check
+		hide_price_for_guest: DF.Check
+		show_stock_availability: DF.Check
+		allow_items_not_in_stock: DF.Check
+		show_quantity_in_website: DF.Check
+		show_contact_us_button: DF.Check
+		order_terms: DF.TextEditor | None
+		webshop_store: DF.Link | None
 
 ORDER_STORE_FIELD = {
 	"fieldname": "webshop_store",
@@ -59,18 +92,18 @@ STORE_FIELDS = (
 )
 
 
-def get_current_store():
+def get_current_store() -> str | None:
 	"""The enabled store serving this request, or None."""
 	if not getattr(frappe.local, "request", None):
 		return None
 	for resolver in frappe.get_hooks("webshop_store_resolver"):
 		store = frappe.get_attr(resolver)()
 		if store and frappe.db.get_value("Webshop Store", store, "enabled"):
-			return store
+			return str(store)
 	return None
 
 
-def get_request_store_any():
+def get_request_store_any() -> str | None:
 	"""The store the request's host resolves to, enabled or not (e.g. to show a not-yet-launched store's listing intro),
 	or None."""
 	if not getattr(frappe.local, "request", None):
@@ -78,11 +111,19 @@ def get_request_store_any():
 	for resolver in frappe.get_hooks("webshop_store_resolver"):
 		store = frappe.get_attr(resolver)()
 		if store and frappe.db.exists("Webshop Store", store):
-			return store
+			return str(store)
 	return None
 
 
-def public_route(route):
+@overload
+def public_route(route: str) -> str: ...
+
+
+@overload
+def public_route(route: str | None) -> str | None: ...
+
+
+def public_route(route: str | None) -> str | None:
 	"""The path a stored route is linked at on this request's host. Each ``webshop_route_resolver`` hook (a
 	callable taking a route without its leading slash, registered by another app; JamesonRGrieve/frappe-public-site-
 	router drops the host's own route prefix) maps it in turn. A leading slash is kept. No resolver, no request or no
@@ -91,19 +132,19 @@ def public_route(route):
 		return route
 	path = route.lstrip("/")
 	for resolver in frappe.get_hooks("webshop_route_resolver"):
-		path = frappe.get_attr(resolver)(path)
+		path = str(frappe.get_attr(resolver)(path))
 	return f"/{path}" if route.startswith("/") else path
 
 
-def public_routes(rows):
+def public_routes[R: MutableMapping[str, Any]](rows: list[R]) -> list[R]:
 	"""``rows`` (dicts carrying a ``route``) with each route as ``public_route`` links it; changed in place."""
 	for row in rows:
 		if row.get("route"):
-			row["route"] = public_route(row["route"])
+			row["route"] = public_route(str(row["route"]))
 	return rows
 
 
-def store_website_items(store):
+def store_website_items(store: str | None) -> list[str]:
 	"""The Website Items ``store`` sells: those whose Webshop Store it is, and those that list it among
 	their further stores (``additional_stores``, child Website Item Store)."""
 	primary = frappe.get_all("Website Item", filters={"webshop_store": store}, pluck="name")
@@ -112,16 +153,15 @@ def store_website_items(store):
 		filters={"webshop_store": store, "parenttype": "Website Item", "parentfield": "additional_stores"},
 		pluck="parent",
 	)
-	return sorted(set(primary) | set(further))
+	return sorted(set(primary) | {str(parent) for parent in further})
 
 
-def sells_in_store(web_item, store):
+def sells_in_store(web_item: "str | Document", store: str | None) -> bool:
 	"""True when Website Item ``web_item`` (a name or a document) is sold in ``store``. A document is read
 	as it stands in memory (a page being rendered); a name is read from the database, never a cache."""
 	if not isinstance(web_item, str):
-		return web_item.webshop_store == store or any(
-			row.webshop_store == store for row in web_item.get("additional_stores") or []
-		)
+		further = cast("list[WebsiteItemStore]", web_item.get("additional_stores") or [])
+		return web_item.get("webshop_store") == store or any(row.webshop_store == store for row in further)
 	if frappe.db.get_value("Website Item", web_item, "webshop_store") == store:
 		return True
 	return bool(
@@ -143,9 +183,9 @@ def is_multi_store():
 	return bool(frappe.db.exists("Webshop Store", {"enabled": 1}))
 
 
-def overlay_store(settings, store):
+def overlay_store(settings: "Document", store: "WebshopStore") -> "StoreSettings":
 	"""A copy of ``settings`` (Webshop Settings) with ``store``'s business fields applied."""
-	overlaid = frappe.copy_doc(settings, ignore_no_copy=True)
+	overlaid = cast("StoreSettings", frappe.copy_doc(settings, ignore_no_copy=True))
 	overlaid.name = settings.name
 	for field in STORE_FIELDS:
 		overlaid.set(field, store.get(field))
@@ -153,42 +193,44 @@ def overlay_store(settings, store):
 	return overlaid
 
 
-def apply_store_terms(doc, settings):
+def apply_store_terms(doc: "Document", settings: "Document") -> None:
 	"""Put the store's order terms (``order_terms``, the store's own text) on a cart quotation that has
 	none, so the cart, the quotation and the sales order made from it carry them. No store or no terms:
 	unchanged."""
 	terms = settings.get("order_terms")
 	if terms and not doc.get("terms"):
-		doc.terms = terms
+		doc.set("terms", terms)
 
 
-def get_store_settings(settings):
+def get_store_settings(settings: "Document") -> "StoreSettings":
 	"""``settings`` as the current request's store sees them (unchanged when no store applies)."""
 	store_name = get_current_store()
 	if not store_name:
-		return settings
-	return language_price_list(overlay_store(settings, frappe.get_cached_doc("Webshop Store", store_name)))
+		return cast("StoreSettings", settings)
+	store = cast("WebshopStore", frappe.get_cached_doc("Webshop Store", str(store_name)))
+	return language_price_list(overlay_store(settings, store))
 
 
-def language_price_list(settings):
+def language_price_list(settings: "StoreSettings") -> "StoreSettings":
 	"""Languages (issue #12): the price list a ``webshop_price_list_resolver`` hook names for this request replaces
 	the store's (frappe-public-site-router: the price list of the request's language on its Public Site, so a
 	language can sell in its own currency). No hook or no answer: unchanged."""
 	for resolver in frappe.get_hooks("webshop_price_list_resolver"):
 		price_list = frappe.get_attr(resolver)()
 		if price_list:
-			settings.price_list = price_list
+			settings.price_list = str(price_list)
 	return settings
 
 
-def get_document_store_settings(settings, doctype, name):
+def get_document_store_settings(settings: "Document", doctype: str, name: str | None) -> "StoreSettings":
 	"""``settings`` as the store that took order ``doctype``/``name`` (a cart Quotation or its Sales
 	Order) sees them — for documents handled outside that store's host, e.g. a gateway callback.
 	Unchanged when the order has no store or its store is disabled."""
 	store_name = frappe.db.get_value(doctype, name, "webshop_store") if doctype in ORDER_DOCTYPES else None
-	if not (store_name and frappe.db.get_value("Webshop Store", store_name, "enabled")):
-		return settings
-	return overlay_store(settings, frappe.get_cached_doc("Webshop Store", store_name))
+	if not (store_name and frappe.db.get_value("Webshop Store", str(store_name), "enabled")):
+		return cast("StoreSettings", settings)
+	store = cast("WebshopStore", frappe.get_cached_doc("Webshop Store", str(store_name)))
+	return overlay_store(settings, store)
 
 
 def add_order_store_fields():
@@ -196,7 +238,7 @@ def add_order_store_fields():
 	create_custom_fields({doctype: [ORDER_STORE_FIELD] for doctype in ORDER_DOCTYPES})
 
 
-def coupon_store_filters(store):
+def coupon_store_filters(store: str | None) -> list[list[str]]:
 	"""``or_filters`` matching the Coupon Codes usable in ``store``: its own codes and codes with no
 	store, which apply in every store. With no store, only codes with no store."""
 	or_filters = [["webshop_store", "is", "not set"]]
@@ -222,5 +264,12 @@ def scope_coupon_codes_to_stores():
 			"property_type": "Check",
 		}
 	)
-	while index := frappe.db.get_column_index(COUPON_TABLE, "coupon_code", unique=True):
-		frappe.db.sql_ddl(f"ALTER TABLE `{COUPON_TABLE}` DROP INDEX `{index.Key_name}`")
+	while index := unique_code_index():
+		frappe.db.sql_ddl(f"ALTER TABLE `{COUPON_TABLE}` DROP INDEX `{index}`")
+
+
+def unique_code_index() -> str | None:
+	"""The name of a unique database index led by Coupon Code's ``coupon_code`` (MariaDB), or None."""
+	query = f"SHOW INDEX FROM `{COUPON_TABLE}` WHERE Column_name = 'coupon_code'"
+	rows = frappe.db.sql(f"{query} AND Seq_in_index = 1 AND Non_unique = 0", as_dict=True)
+	return str(rows[0]["Key_name"]) if rows else None

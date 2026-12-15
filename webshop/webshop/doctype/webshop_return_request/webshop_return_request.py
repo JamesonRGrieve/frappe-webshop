@@ -8,10 +8,10 @@ its order line: delivered, less what other requests not rejected ask for. Lines 
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt
+from frappe.utils.data import flt
 from webshop.webshop.returns.returns import return_documents, returnable_lines
 
-NEXT = {
+NEXT: dict[str, tuple[str, ...]] = {
 	"Requested": ("Approved", "Rejected"),
 	"Approved": ("Received", "Rejected"),
 	"Received": ("Refunded",),
@@ -46,7 +46,7 @@ class WebshopReturnRequest(Document):
 		webshop_store: DF.Link | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		before = self.get_doc_before_save()
 		self.validate_status(before.status if before else None)
 		if self.status == "Requested":
@@ -54,7 +54,7 @@ class WebshopReturnRequest(Document):
 		elif before and lines_of(before) != lines_of(self):
 			frappe.throw(_("The lines of a return request can't change once it is approved."))
 
-	def validate_status(self, previous):
+	def validate_status(self, previous: str | None) -> None:
 		if previous is None:
 			if self.status != "Requested":
 				frappe.throw(_("A return request starts as Requested."))
@@ -64,13 +64,13 @@ class WebshopReturnRequest(Document):
 				title=_("Invalid Status"),
 			)
 
-	def validate_lines(self):
+	def validate_lines(self) -> None:
 		"""Every line is of the order, returns something, and at most what is left to return of it."""
-		lines = {line.name: line for line in returnable_lines(self.sales_order, exclude=self.name)}
+		lines = {line.name: line for line in returnable_lines(self.sales_order, exclude=self.name or None)}
 		self.set("items", [row for row in self.items if flt(row.qty) > 0])
 		if not self.items:
 			frappe.throw(_("Choose at least one item to return."))
-		seen = set()
+		seen: set[str] = set()
 		for row in self.items:
 			line = lines.get(row.sales_order_item)
 			if not line or row.sales_order_item in seen:
@@ -82,12 +82,12 @@ class WebshopReturnRequest(Document):
 				frappe.throw(message.format(row.idx, line.returnable, line.item_name))
 			row.update({"item_code": line.item_code, "item_name": line.item_name, "rate": line.rate})
 
-	def on_update(self):
+	def on_update(self) -> None:
 		if self.status == "Received" and not self.return_delivery_notes:
 			self.db_set("return_delivery_notes", "\n".join(return_documents("Delivery Note", self)))
 		if self.status == "Refunded" and not self.credit_notes:
 			self.db_set("credit_notes", "\n".join(return_documents("Sales Invoice", self)))
 
 
-def lines_of(doc):
+def lines_of(doc: WebshopReturnRequest) -> list[tuple[str, float]]:
 	return sorted((row.sales_order_item, flt(row.qty)) for row in doc.items)

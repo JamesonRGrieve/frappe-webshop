@@ -1,8 +1,48 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fork (composite products, issue #10): Website Item's composite choices and the selling lines' composite group,
-created on install and by the ``add_composites`` patch (idempotent: ``create_custom_fields`` updates them)."""
+created on install and by the ``add_composites`` patch (idempotent: ``create_custom_fields`` updates them).
+
+``CompositeLine`` and ``CompositeDocument`` are a selling line and its document as the composites read and write
+them; they exist for the type checker only."""
+
+from typing import TYPE_CHECKING
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+if TYPE_CHECKING:
+	from typing import Protocol
+
+	from frappe.model.document import Document
+
+	class CompositeLine(Protocol):
+		"""A Quotation, Sales Order or Sales Invoice line, perhaps a part of a composite."""
+
+		item_code: str
+		item_name: str
+		idx: int
+		qty: float
+		amount: float
+		webshop_composite_id: str | None
+		webshop_composite_item: str | None
+		webshop_composite_unit_qty: float
+
+	class CompositeDocument(Protocol):
+		"""A Quotation, Sales Order or Sales Invoice."""
+
+		doctype: str
+		docstatus: int
+		currency: str
+
+		@property
+		def items(self) -> list[CompositeLine]: ...
+
+		def get(self, key: str, /) -> object: ...
+
+		def set(self, key: str, value: object, /) -> None: ...
+
+		def is_new(self) -> bool: ...
+
+		def get_doc_before_save(self) -> "CompositeDocument | None": ...
 
 CHOICES = "composite_choices"
 COMPOSITE_ID = "webshop_composite_id"
@@ -52,7 +92,7 @@ LINE_FIELDS = [
 ]
 
 
-def is_upstream_line(row):
+def is_upstream_line(row: "Document") -> bool:
 	"""Upstream's cart (``update_cart``) finds and removes lines by item code: composite lines aren't its own."""
 	return not row.get(COMPOSITE_ID)
 

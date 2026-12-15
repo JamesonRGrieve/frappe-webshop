@@ -15,7 +15,7 @@
 		{% if option.type == "Select" %}
 		<select id="webshop-option-{{ loop.index }}" class="form-control" {% if option.required %}required{% endif %}>
 			<option value="">{{ _("Choose…") }}</option>
-			{% for choice in option["values"] %}
+			{% for choice in option.values %}
 			<option value="{{ choice.value }}">
 				{{ choice.value }}{% if choice.price_modifier %} (+{% if option.price_type == "Percentage" %}{{ choice.price_modifier }}%{% else %}{{ frappe.format(choice.price_modifier, {"fieldtype": "Currency"}) }}{% endif %}){% endif %}
 			</option>

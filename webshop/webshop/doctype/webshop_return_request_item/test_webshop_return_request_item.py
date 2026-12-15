@@ -15,4 +15,5 @@ class TestWebshopReturnRequestItem(IntegrationTestCase):
 	def test_is_a_child_table_of_its_parent(self) -> None:
 		self.assertTrue(frappe.get_meta("Webshop Return Request Item").istable)
 		field = frappe.get_meta("Webshop Return Request").get_field("items")
+		assert field is not None
 		self.assertEqual((field.fieldtype, field.options), ("Table", "Webshop Return Request Item"))

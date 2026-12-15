@@ -15,4 +15,5 @@ class TestWebshopCompositeChoice(IntegrationTestCase):
 	def test_is_a_child_table_of_its_parent(self) -> None:
 		self.assertTrue(frappe.get_meta("Webshop Composite Choice").istable)
 		field = frappe.get_meta("Website Item").get_field("composite_choices")
+		assert field is not None
 		self.assertEqual((field.fieldtype, field.options), ("Table", "Webshop Composite Choice"))

@@ -2,6 +2,7 @@
 """Catalog mode (fork, issue #8) against a real test site: a catalog-only Website Item is marked for the product
 page and the listing's cards, a variant follows its template, and the cart refuses it."""
 
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
 import frappe
@@ -9,18 +10,27 @@ from frappe.tests.utils import FrappeTestCase
 from webshop.patches.add_catalog_mode import execute as run_catalog_mode_patch
 from webshop.webshop.catalog_mode import catalog
 from webshop.webshop.catalog_mode.catalog import is_catalog_only, mark_catalog_only, refuse_catalog_items
-from webshop.webshop.doctype.website_item.website_item import make_website_item
+from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
 from webshop.webshop.product_data_engine.query import ProductQuery
 from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
+
+if TYPE_CHECKING:
+	from frappe.model.document import Document
 
 test_dependencies = ["Item", "Price List", "Customer Group"]
 
 ITEM = "_Test Item"
 
 
-def cart_quotation(item_code, order_type="Shopping Cart"):
+def cart_quotation(item_code: str, order_type: str = "Shopping Cart") -> "Document":
 	"""A cart Quotation as its ``validate`` hook sees it."""
-	return frappe._dict(order_type=order_type, items=[frappe._dict(idx=1, item_code=item_code)])
+	return frappe.get_doc(
+		{"doctype": "Quotation", "order_type": order_type, "items": [{"idx": 1, "item_code": item_code}]}
+	)
+
+
+def doc_events() -> dict[str, dict[str, list[str]]]:
+	return cast("dict[str, dict[str, list[str]]]", frappe.get_hooks("doc_events"))
 
 
 class TestCatalogMode(FrappeTestCase):
@@ -40,11 +50,7 @@ class TestCatalogMode(FrappeTestCase):
 			}
 		)
 		settings.save()
-		name = (
-			frappe.db.get_value("Website Item", {"item_code": ITEM})
-			or make_website_item(frappe.get_cached_doc("Item", ITEM))[0]
-		)
-		frappe.db.set_value("Website Item", name, {"published": 1, "catalog_only": 1})
+		frappe.db.set_value("Website Item", website_item_of(ITEM), {"published": 1, "catalog_only": 1})
 		frappe.local.shopping_cart_settings = None
 
 	def tearDown(self):
@@ -69,7 +75,7 @@ class TestCatalogMode(FrappeTestCase):
 			self.assertFalse(is_catalog_only("_Test Catalog Variant"))
 
 	def test_the_product_page_and_cards_are_told(self):
-		info = get_product_info_for_website(ITEM, skip_quotation_creation=True)
+		info: Any = get_product_info_for_website(ITEM, skip_quotation_creation=True)
 		self.assertTrue(info.product_info["catalog_only"])
 		card = frappe._dict(item_code=ITEM, route="test-item")
 		ProductQuery().add_display_details([card], [], [])
@@ -85,5 +91,5 @@ class TestCatalogMode(FrappeTestCase):
 	def test_the_hook_is_registered(self):
 		self.assertIn(
 			"webshop.webshop.catalog_mode.catalog.refuse_catalog_items",
-			frappe.get_hooks("doc_events")["Quotation"]["validate"],
+			doc_events()["Quotation"]["validate"],
 		)

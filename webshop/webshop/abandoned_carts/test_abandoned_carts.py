@@ -3,15 +3,20 @@
 unsubscribes (the list's own and global) honoured, one reminder per due cart of a store with reminders on, and the
 signed, expiring restore link."""
 
-from unittest.mock import patch
+from datetime import datetime
+from typing import TYPE_CHECKING, cast
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_to_date, now_datetime
+from frappe.utils.data import add_to_date, now_datetime
 from webshop.patches.add_abandoned_carts import execute as run_abandoned_carts_patch
 from webshop.webshop.abandoned_carts import consent, reminders
 from webshop.webshop.abandoned_carts.fields import REMINDED_ON
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
+
+if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation.quotation import Quotation
 
 test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
@@ -21,37 +26,41 @@ STORE = "_Test Offers Store"
 EMAIL = "test_offers@example.com"
 
 
-def make_group(name):
+def make_group(name: str) -> str:
 	if not frappe.db.exists("Email Group", name):
 		frappe.get_doc({"doctype": "Email Group", "title": name}).insert()
 	return name
 
 
-def make_user(email=EMAIL):
+def make_user(email: str = EMAIL) -> str:
 	if not frappe.db.exists("User", email):
 		user = {"doctype": "User", "email": email, "first_name": "Offers", "send_welcome_email": 0}
 		frappe.get_doc(user).insert()
 	return email
 
 
-def unsubscribe(email, group=None, doctype="Email Group"):
-	fields = {"global_unsubscribe": 1}
+def unsubscribe(email: str, group: str | None = None, doctype: str = "Email Group") -> None:
+	fields: dict[str, object] = {"global_unsubscribe": 1}
 	if group:
 		fields = {"reference_doctype": doctype, "reference_name": group}
-	return frappe.get_doc({"doctype": "Email Unsubscribe", "email": email, **fields}).insert()
+	frappe.get_doc({"doctype": "Email Unsubscribe", "email": email, **fields}).insert()
 
 
-def make_cart(store=None, email=EMAIL, hours_ago=30):
+def make_cart(store: str | None = None, email: str = EMAIL, hours_ago: int = 30) -> str:
 	"""A cart Quotation of ``email``, last changed ``hours_ago``."""
 	from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 
-	quotation = make_quotation(company="_Test Company", do_not_save=True)
+	quotation: Quotation = make_quotation(company="_Test Company", do_not_save=True)
 	quotation.update({"contact_email": email, "webshop_store": store})
 	quotation.insert()
 	quotation.db_set("order_type", "Shopping Cart", update_modified=False)
 	changed = add_to_date(now_datetime(), hours=-hours_ago)
-	frappe.db.set_value("Quotation", quotation.name, "modified", changed, update_modified=False)
-	return quotation.name
+	frappe.db.set_value("Quotation", str(quotation.name), "modified", changed, update_modified=False)
+	return str(quotation.name)
+
+
+def modified(cart: str) -> datetime:
+	return cast("datetime", frappe.db.get_value("Quotation", cart, "modified"))
 
 
 class TestConsent(FrappeTestCase):
@@ -73,7 +82,7 @@ class TestConsent(FrappeTestCase):
 	def test_reminders_are_off_by_default(self):
 		for doctype in ("Webshop Settings", "Webshop Store"):
 			field = frappe.get_meta(doctype).get_field("abandoned_cart_reminders")
-			self.assertEqual(field.default, "0", doctype)
+			self.assertEqual(field.default if field else None, "0", doctype)
 
 	def test_only_a_tick_joins_the_list(self):
 		frappe.db.set_single_value("Webshop Settings", "offers_email_group", GROUP)
@@ -141,8 +150,8 @@ class TestConsent(FrappeTestCase):
 
 	def test_a_store_has_its_own_list(self):
 		store = make_store(STORE, "_Test Company", "_Test Price List", offers_email_group=GROUP)
-		self.assertEqual(consent.marketing_settings(store.name).offers_email_group, GROUP)
-		self.assertEqual(consent.marketing_settings("_Test No Such Store"), {})
+		self.assertEqual(consent.marketing_settings(str(store.name)).offers_email_group, GROUP)
+		self.assertEqual(consent.marketing_settings("_Test No Such Store"), consent.Marketing())
 
 
 class TestReminders(FrappeTestCase):
@@ -159,7 +168,7 @@ class TestReminders(FrappeTestCase):
 		frappe.db.rollback()
 		frappe.clear_document_cache("Webshop Settings", "Webshop Settings")
 
-	def send(self):
+	def send(self) -> MagicMock:
 		with patch.object(reminders.frappe, "sendmail") as sendmail:
 			reminders.send_reminders()
 		return sendmail
@@ -213,10 +222,10 @@ class TestReminders(FrappeTestCase):
 
 	def test_the_email_renders(self):
 		cart = frappe.get_doc("Quotation", make_cart())
-		html = frappe.render_template(
+		html: str = frappe.render_template(
 			"templates/emails/abandoned_cart.html", {"cart": cart, "store_name": "Shop", "restore_url": "/r"}
 		)
-		self.assertIn(cart.items[0].item_name, html)
+		self.assertIn(str(cart.items[0].item_name), html)
 		self.assertIn('href="/r"', html)
 
 
@@ -249,18 +258,18 @@ class TestRestoreLink(FrappeTestCase):
 
 	def test_the_owner_gets_the_cart_back(self):
 		cart = make_cart()
-		before = frappe.db.get_value("Quotation", cart, "modified")
+		before = modified(cart)
 		frappe.set_user(EMAIL)
 		reminders.restore_cart(reminders.restore_token(cart, 7))
 		frappe.set_user("Administrator")
-		self.assertGreater(frappe.db.get_value("Quotation", cart, "modified"), before)
+		self.assertGreater(modified(cart), before)
 		self.assertEqual(frappe.local.response["location"], "/cart")
 
 	def test_someone_elses_cart_is_left_alone(self):
 		cart = make_cart(email="someone_else@example.com")
-		before = frappe.db.get_value("Quotation", cart, "modified")
+		before = modified(cart)
 		frappe.set_user(EMAIL)
 		reminders.restore_cart(reminders.restore_token(cart, 7))
 		frappe.set_user("Administrator")
-		self.assertEqual(frappe.db.get_value("Quotation", cart, "modified"), before)
+		self.assertEqual(modified(cart), before)
 		self.assertEqual(frappe.local.response["location"], "/cart")

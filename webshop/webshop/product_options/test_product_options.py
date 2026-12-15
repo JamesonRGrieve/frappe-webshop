@@ -4,17 +4,25 @@ customer's choice (choices, dates, text, private uploaded files), their price on
 Order made from it, saved again without adding them twice, and the product page's add-to-cart."""
 
 import json
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
 from erpnext.selling.doctype.quotation.quotation import make_sales_order
 from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils.data import add_days, nowdate
 from webshop.patches.add_product_options import execute as run_product_options_patch
-from webshop.webshop.doctype.website_item.website_item import make_website_item
+from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
 from webshop.webshop.product_options import options
 from webshop.webshop.product_options.fields import BASE_RATE, OPTIONS, OPTIONS_RATE
+from webshop.webshop.product_options.options import Choice
+
+if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation.quotation import Quotation
+	from frappe.core.doctype.file.file import File
+	from frappe.model.document import Document
+	from webshop.webshop.product_options.fields import OptionLine, OptionsDocument
 
 test_dependencies = ["Item", "Price List", "Customer Group", "Customer"]
 
@@ -25,28 +33,56 @@ DELIVERY = "_Test Option Delivery"
 ARTWORK = "_Test Option Artwork"
 
 
-def make_option(name, option_type, **fields):
+def make_option(name: str, option_type: str, **fields: object) -> "Document":
 	if frappe.db.exists(options.OPTION, name):
 		frappe.delete_doc(options.OPTION, name, force=True)
 	doc = {"doctype": options.OPTION, "option_name": name, "option_type": option_type, **fields}
 	return frappe.get_doc(doc).insert()
 
 
-def private_file(name="art.pdf", content=b"%PDF-1.4"):
+def private_file(name: str = "art.pdf", content: bytes = b"%PDF-1.4") -> "File":
 	doc = {"doctype": "File", "file_name": name, "content": content, "is_private": 1}
-	return frappe.get_doc(doc).insert()
+	return cast("File", frappe.get_doc(doc).insert())
 
 
-def quotation_with(choices, price=100):
+def file_url(file: "File") -> str:
+	return str(file.file_url)
+
+
+def new_quotation(qty: float) -> "Quotation":
+	quotation: Quotation = make_quotation(qty=qty, do_not_save=True)
+	return quotation
+
+
+def option_line(options_json: str) -> "OptionLine":
+	"""An unsaved Quotation line keeping ``options_json`` as its options."""
+	return cast("OptionLine", frappe.get_doc({"doctype": "Quotation Item", OPTIONS: options_json}))
+
+
+def quotation_with(choices: list[Choice], price: float = 100) -> "Quotation":
 	"""A Quotation of 2 x _Test Item at a price list rate of ``price``, with ``choices`` on its line."""
-	quotation = make_quotation(qty=2, do_not_save=True)
+	quotation = new_quotation(2)
 	quotation.items[0].price_list_rate = price
 	quotation.items[0].set(OPTIONS, json.dumps(choices))
 	return quotation.insert()
 
 
-FLAT = {"label": "Colour", "type": "Select", "value": "Red", "price_type": "Flat", "price_modifier": 10}
-PERCENT = {"label": "Gift", "type": "Text", "value": "Hi", "price_type": "Percentage", "price_modifier": 10}
+FLAT: Choice = {
+	"option": COLOUR,
+	"label": "Colour",
+	"type": "Select",
+	"value": "Red",
+	"price_type": "Flat",
+	"price_modifier": 10,
+}
+PERCENT: Choice = {
+	"option": ENGRAVING,
+	"label": "Gift",
+	"type": "Text",
+	"value": "Hi",
+	"price_type": "Percentage",
+	"price_modifier": 10,
+}
 
 
 class TestProductOptions(FrappeTestCase):
@@ -58,11 +94,7 @@ class TestProductOptions(FrappeTestCase):
 		make_option(ENGRAVING, "Text", label="Engraving", price_type="Percentage", price_modifier=10)
 		make_option(DELIVERY, "Date")
 		make_option(ARTWORK, "File", max_file_size_mb=1, allowed_file_types="pdf")
-		web_item = (
-			frappe.db.get_value("Website Item", {"item_code": ITEM})
-			or make_website_item(frappe.get_cached_doc("Item", ITEM))[0]
-		)
-		doc = frappe.get_doc("Website Item", web_item)
+		doc = frappe.get_doc("Website Item", website_item_of(ITEM))
 		doc.set("product_options", [{"option": name} for name in (COLOUR, ENGRAVING, DELIVERY, ARTWORK)])
 		doc.save()
 
@@ -78,7 +110,7 @@ class TestProductOptions(FrappeTestCase):
 	def test_a_product_offers_its_options(self):
 		shown = options.webshop_product_options(ITEM)
 		self.assertEqual([o.name for o in shown], [COLOUR, ENGRAVING, DELIVERY, ARTWORK])
-		self.assertEqual((shown[0].required, [v.value for v in shown[0]["values"]]), (1, ["Red", "Blue"]))
+		self.assertEqual((shown[0].required, [v.value for v in shown[0].values]), (1, ["Red", "Blue"]))
 		self.assertEqual((shown[1].label, shown[3].accept), ("Engraving", ".pdf"))
 		with patch.object(options.frappe, "get_cached_value", return_value=ITEM):
 			variant = options.offered_options("_Test Options Variant")
@@ -101,18 +133,18 @@ class TestProductOptions(FrappeTestCase):
 
 	def test_files_are_the_customers_own_private_uploads(self):
 		art = private_file()
-		choices = options.choose(ITEM, {COLOUR: "Blue", ARTWORK: art.file_url})
-		self.assertEqual(choices[-1]["value"], art.file_url)
+		choices = options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(art)})
+		self.assertEqual(choices[-1]["value"], file_url(art))
 		with self.assertRaises(frappe.ValidationError):
 			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: "/private/files/someone-elses.pdf"})
 		with self.assertRaises(frappe.ValidationError):
-			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: private_file("art.png", b"png").file_url})
+			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(private_file("art.png", b"png"))})
 		big = private_file("big.pdf", b"x" * (1024 * 1024 + 1))
 		with self.assertRaises(frappe.ValidationError):
-			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: big.file_url})
+			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(big)})
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
-			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: art.file_url})
+			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(art)})
 
 	def test_prices_and_description(self):
 		self.assertEqual(options.unit_modifier([FLAT, PERCENT], 200), 30)
@@ -120,21 +152,28 @@ class TestProductOptions(FrappeTestCase):
 		expected = '<p>Item</p><div class="webshop-options"><br>Gift: Hi</div>'
 		self.assertEqual(options.describe(described, [PERCENT]), expected)
 		self.assertEqual(options.describe(described, []), "<p>Item</p>")
-		file_choice = {"label": "Art", "type": "File", "value": "/private/files/a.pdf"}
+		file_choice: Choice = {
+			"option": ARTWORK,
+			"label": "Art",
+			"type": "File",
+			"value": "/private/files/a.pdf",
+			"price_type": "Flat",
+			"price_modifier": 0,
+		}
 		self.assertIn("Art: a.pdf", options.describe("", [file_choice]))
-		self.assertEqual(options.line_choices(frappe._dict({OPTIONS: "not json"})), [])
-		self.assertEqual(options.line_choices(frappe._dict({OPTIONS: '{"a": 1}'})), [])
+		self.assertEqual(options.line_choices(option_line("not json")), [])
+		self.assertEqual(options.line_choices(option_line('{"a": 1}')), [])
 
 	def test_the_line_is_priced_with_its_options_once(self):
 		quotation = quotation_with([FLAT, PERCENT])
 		row = quotation.items[0]
 		priced = (row.price_list_rate, row.rate, row.get(OPTIONS_RATE), row.get(BASE_RATE))
 		self.assertEqual(priced, (120, 120, 20, 100))
-		self.assertIn("Colour: Red", row.description)
+		self.assertIn("Colour: Red", row.description or "")
 		quotation.save()
 		self.assertEqual((quotation.items[0].rate, quotation.grand_total), (120, 240), "not added twice")
 		quotation.submit()
-		so = make_sales_order(quotation.name)
+		so = make_sales_order(str(quotation.name))
 		so.delivery_date = add_days(nowdate(), 7)
 		so.insert()
 		self.assertEqual((so.items[0].rate, so.items[0].get(OPTIONS_RATE)), (120, 20))
@@ -143,23 +182,21 @@ class TestProductOptions(FrappeTestCase):
 		quotation = quotation_with([FLAT])
 		row = quotation.items[0]
 		row.price_list_rate = 50
-		self.assertTrue(options.price_lines(quotation))
+		priced = cast("OptionsDocument", quotation)
+		self.assertTrue(options.price_lines(priced))
 		self.assertEqual((row.price_list_rate, row.get(BASE_RATE)), (60, 50))
-		self.assertFalse(options.price_lines(quotation))
+		self.assertFalse(options.price_lines(priced))
 		options.validate(quotation)
 
 	def test_a_cart_line_needs_its_required_options(self):
-		cart = frappe._dict(
-			doctype="Quotation",
-			order_type="Shopping Cart",
-			items=[frappe._dict(idx=1, item_code=ITEM, item_name=ITEM)],
-		)
+		line = {"idx": 1, "item_code": ITEM, "item_name": ITEM}
+		cart = frappe.get_doc({"doctype": "Quotation", "order_type": "Shopping Cart", "items": [line]})
 		with self.assertRaises(frappe.ValidationError):
 			options.validate(cart)
 
 	def test_add_to_cart_with_options(self):
 		art = private_file()
-		cart = make_quotation(qty=1, do_not_save=True)
+		cart = new_quotation(1)
 		cart.items[0].price_list_rate = 100
 		cart.insert()
 		with (
@@ -167,10 +204,10 @@ class TestProductOptions(FrappeTestCase):
 			patch.object(options.cart, "apply_cart_settings"),
 			patch.object(options.cart, "set_cart_count"),
 		):
-			chosen = json.dumps({COLOUR: "Red", ARTWORK: art.file_url})
+			chosen = json.dumps({COLOUR: "Red", ARTWORK: file_url(art)})
 			self.assertEqual(options.add_to_cart_with_options(ITEM, 3, chosen), {"name": cart.name})
 			self.assertEqual((cart.items[0].qty, cart.items[0].price_list_rate), (3, 110))
-			self.assertEqual(frappe.db.get_value("File", art.name, "attached_to_name"), cart.name)
+			self.assertEqual(frappe.db.get_value("File", str(art.name), "attached_to_name"), cart.name)
 			cart.set("items", [])
 			options.add_to_cart_with_options(ITEM, 0, {COLOUR: "Blue"})
 			self.assertEqual((len(cart.items), cart.items[0].qty), (1, 1))
