@@ -541,12 +541,9 @@ cd /
 for d in json.load(open(sys.argv[1])).get('generalDiagnostics', []):
     if d.get('severity') == 'error': print(f\"{d['file']}:{d['range']['start']['line'] + 1}: {d.get('rule', '')} {d['message'].splitlines()[0]}\")" \
 	"$QUALITY/basedpyright.out" 2>/dev/null | sed "s#^$ROOT/##" | sort || true
-# type-coverage --detail lists each untyped identifier (0-based line); print them as file:line:col: name.
-"$BENCH_DIR/env/bin/python" -c "import json,sys
-for v in json.load(open(sys.argv[1])).values():
-    for d in v if isinstance(v, list) else []:
-        if isinstance(d, dict) and 'file' in d: print(f\"{d['file']}:{d.get('line', -1) + 1}:{d.get('character', -1) + 1}: untyped {d.get('text', '')}\")" \
-	"$QUALITY/type-coverage.out" 2>/dev/null | sed "s#^$ROOT/##" | sort || true
+# type-coverage --detail's report, whole: its untyped identifiers with file, line and name (the field layout varies by
+# version, so it is printed as it is rather than parsed; webshop run 23).
+{ cat "$QUALITY/type-coverage.out" 2>/dev/null | sed "s#$ROOT/##g"; } || true
 # No cap: an owner fixes findings only from this log (checkers never run on a desktop), so every line is printed.
 { cat "$QUALITY/vulture.out" "$QUALITY/tsc.out" "$QUALITY/biome.out" 2>/dev/null | sed "s#^$ROOT/##"; } || true
 fast_status=0
