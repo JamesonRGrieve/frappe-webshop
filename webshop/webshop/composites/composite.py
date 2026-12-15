@@ -170,8 +170,25 @@ def add_composite_to_cart(item_code: str, choices: str | dict[str, str], qty: fl
 				UNIT_QTY: part.qty,
 			},
 		)
+	refuse_repeated_items(cast("CompositeDocument", quotation), item_code)
 	save_cart(quotation)
 	return {"name": str(quotation.name), "composite_id": composite_id}
+
+
+def refuse_repeated_items(selling: CompositeDocument, item_code: str) -> None:
+	"""A part already in the cart (on its own or in another composite) is the same item on a second line, which
+	ERPNext allows only with Selling Settings' ``allow_multiple_items``: refused here by name, not by ERPNext's
+	generic duplicate-row error."""
+	lines = [(row.item_code, row.warehouse) for row in selling.items]
+	repeats = len(lines) != len(set(lines))
+	if not repeats or frappe.db.get_single_value("Selling Settings", "allow_multiple_items"):
+		return
+	message = _(
+		"{0}: a part of it is already in the cart, and an item can be on more than one cart line only when "
+		'"{1}" is turned on in Selling Settings.'
+	)
+	setting = _("Allow Item to Be Added Multiple Times in a Transaction")
+	frappe.throw(message.format(frappe.bold(item_code), setting), title=_("Part Already in the Cart"))
 
 
 @frappe.whitelist(methods=["POST"])

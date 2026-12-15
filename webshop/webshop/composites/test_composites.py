@@ -111,6 +111,14 @@ class TestComposites(FrappeTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				composite.pick(self.web_item_name, {})
 
+	def test_a_repeated_part_needs_the_selling_setting(self):
+		with change_settings("Selling Settings", {"allow_multiple_items": 0}):
+			composite_id = self.add(choices={"Base": BASE})
+			self.assertEqual(self.lines(composite_id), [(BASE, 1)], "no part repeats the cart's own line")
+			with self.assertRaises(frappe.ValidationError) as refused:
+				self.add()
+		self.assertIn("Allow Item to Be Added Multiple Times", str(refused.exception))
+
 	def test_each_part_is_its_own_line(self):
 		composite_id = self.add(qty=2)
 		self.assertEqual(self.lines(composite_id), [(BASE, 2), (EXTRA, 4)])

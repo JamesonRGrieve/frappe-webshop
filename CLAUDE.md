@@ -187,7 +187,8 @@ stores per site**.
   formats (`templates/print/grouped_order.html`) show a composite as one row (`webshop_composite_group`).
   A part also on its own cart line, or in a second composite, is the same item on several lines: ERPNext refuses that
   ("entered multiple times") unless Selling Settings `allow_multiple_items` is on, so a store selling composites
-  turns it on (the tests do, with `change_settings`).
+  turns it on (the tests do, with `change_settings`). The app never sets it (a site-wide selling policy, FDM
+  2026-12-15); without it `refuse_repeated_items` refuses such an add by naming the setting.
 
 - **Subscriptions** (`webshop/webshop/subscriptions/`, issue #11; patch `add_subscriptions`; doctypes `Webshop Selling
   Plan` (a label on an ERPNext Subscription Plan: its item, interval and price) and `Website Item Selling Plan` (Website
