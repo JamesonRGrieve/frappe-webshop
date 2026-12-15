@@ -13,11 +13,11 @@ class ItemConfigure {
 		const fields = this.attribute_data.map((a) => {
 			return {
 				fieldtype: "Select",
-				label: a.attribute,
+				label: a.label || a.attribute, // fork (languages): the attribute's name in the request's language
 				fieldname: a.attribute,
 				options: a.values.map((v) => {
 					return {
-						label: v,
+						label: (a.value_labels || {})[v] || v, // fork (languages): the value's text in the language
 						value: v,
 					};
 				}),

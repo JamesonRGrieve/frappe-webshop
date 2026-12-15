@@ -70,3 +70,12 @@ class TestTranslations(FrappeTestCase):
 		):
 			self.assertEqual(store.language_price_list(settings).price_list, "_Test Price List France")
 		self.assertEqual(store.language_price_list(settings_with("A")).price_list, "A")
+
+	def test_the_variant_selectors_labels(self):
+		attribute: dict[str, object] = {"attribute": SOURCE, "values": [SOURCE, "_Test Untranslated"]}
+		text.translate_attribute(attribute)
+		self.assertEqual(attribute["label"], TRANSLATION)
+		labels = {SOURCE: TRANSLATION, "_Test Untranslated": "_Test Untranslated"}
+		self.assertEqual(attribute["value_labels"], labels)
+		self.assertEqual(attribute["values"], [SOURCE, "_Test Untranslated"], "the values still select")
+		self.assertEqual(text.translate_attribute({"attribute": SOURCE})["value_labels"], {})

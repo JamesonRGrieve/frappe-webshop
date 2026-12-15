@@ -3,10 +3,10 @@
 {% if group %}
 <div class="order-items row align-items-center">
 	<span class="order-item-name col-5 pr-0">
-		<div class="font-weight-bold">{{ group.name }}</div>
+		<div class="font-weight-bold">{{ _(group.name) }}</div>
 		{% for line in group.lines %}
 		<div class="text-muted small">
-			{{ line.item_name }} · {{ line.get_formatted("qty") }} × {{ line.get_formatted("rate") }}
+			{{ _(line.item_name) }} · {{ line.get_formatted("qty") }} × {{ line.get_formatted("rate") }}
 		</div>
 		{% endfor %}
 	</span>

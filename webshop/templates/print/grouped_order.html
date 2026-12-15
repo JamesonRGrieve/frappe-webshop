@@ -28,9 +28,9 @@
 		{% if group %}
 		<tr>
 			<td>
-				<b>{{ group.name }}</b>
+				<b>{{ _(group.name) }}</b>
 				{% for line in group.lines %}
-				<br><small>{{ line.item_name }}: {{ line.get_formatted("qty") }} × {{ line.get_formatted("rate") }}</small>
+				<br><small>{{ _(line.item_name) }}: {{ line.get_formatted("qty") }} × {{ line.get_formatted("rate") }}</small>
 				{% endfor %}
 			</td>
 			<td class="text-right">{{ frappe.format(group.qty, {"fieldtype": "Float"}) }}</td>
@@ -40,7 +40,7 @@
 		{% endif %}
 		{% else %}
 		<tr>
-			<td>{{ d.item_name }}</td>
+			<td>{{ _(d.item_name) }}</td>
 			<td class="text-right">{{ d.get_formatted("qty") }}</td>
 			<td class="text-right">{{ d.get_formatted("rate") }}</td>
 			<td class="text-right">{{ d.get_formatted("amount") }}</td>

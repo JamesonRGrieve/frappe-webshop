@@ -40,6 +40,14 @@ jinja = {
 	]
 }
 
+# fork (languages): the shop's customer emails, edited in the desk
+fixtures = [
+	{
+		"dt": "Email Template",
+		"filters": [["name", "in", ["Webshop Abandoned Cart", "Webshop Order Confirmation"]]],
+	}
+]
+
 update_website_context = [
 	"webshop.webshop.shopping_cart.utils.update_website_context",
 ]
@@ -96,6 +104,8 @@ doc_events = {
 			"webshop.webshop.subscriptions.plans.validate",
 		],
 		"before_validate": [
+			# fork (languages): a cart keeps the language it was shopped in
+			"webshop.webshop.emails.mail.remember_language",
 			# fork (composites): a line of a composite removed takes the rest with it
 			"webshop.webshop.composites.composite.keep_groups_whole",
 			# fork (product options): the line's options priced before ERPNext prices it
@@ -119,7 +129,11 @@ doc_events = {
 			"webshop.webshop.subscriptions.plans.before_validate",  # fork (subscriptions)
 		],
 		# fork (subscriptions): plan lines start their Subscriptions; cancelling cancels them
-		"on_submit": ["webshop.webshop.subscriptions.plans.start_subscriptions"],
+		"on_submit": [
+			"webshop.webshop.subscriptions.plans.start_subscriptions",
+			# fork (languages): a shop order confirmed to its customer, in the order's language
+			"webshop.webshop.emails.mail.send_order_confirmation",
+		],
 		"on_cancel": ["webshop.webshop.subscriptions.plans.cancel_subscriptions"],
 	},
 	"Sales Invoice": {

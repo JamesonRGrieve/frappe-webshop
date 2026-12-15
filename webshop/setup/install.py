@@ -7,6 +7,7 @@ from webshop.webshop.abandoned_carts.fields import add_abandoned_cart_fields
 from webshop.webshop.catalog_mode.fields import add_catalog_mode_fields
 from webshop.webshop.composites.fields import add_composite_fields
 from webshop.webshop.discounts.fields import add_discount_limit_fields
+from webshop.webshop.emails.fields import add_email_template_fields
 from webshop.webshop.preorders.fields import add_preorder_fields
 from webshop.webshop.product_options.fields import add_product_option_fields
 from webshop.webshop.store import add_order_store_fields, scope_coupon_codes_to_stores
@@ -29,6 +30,7 @@ def after_install():
 	add_product_option_fields()  # fork (product options)
 	add_composite_fields()  # fork (composites)
 	add_subscription_fields()  # fork (subscriptions)
+	add_email_template_fields()  # fork (languages)
 	navbar_add_products_link()
 	say_thanks()
 

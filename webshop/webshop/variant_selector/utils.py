@@ -6,6 +6,7 @@ from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
 )
 from webshop.webshop.shopping_cart.cart import _set_price_list
+from webshop.webshop.translations.text import translate_attribute  # fork (languages)
 from webshop.webshop.variant_selector.item_variants_cache import ItemVariantsCacheManager
 
 
@@ -108,6 +109,7 @@ def get_attributes_and_values(item_code):
 		valid_attribute_values = valid_options.get(attr.attribute, [])
 		ordered_values = ordered_attribute_value_map.get(attr.attribute, [])
 		attr["values"] = [v for v in ordered_values if v in valid_attribute_values]
+		translate_attribute(attr)  # fork (languages): the selector's labels in the request's language
 
 	return attributes
 

@@ -9,7 +9,7 @@
 			<option value="">{{ _("Choose…") }}</option>
 			{% for choice in slot.choices %}
 			<option value="{{ choice.item_code }}">
-				{{ choice.item_name }}{% if choice.qty != 1 %} × {{ frappe.format(choice.qty, {"fieldtype": "Float"}) }}{% endif %}
+				{{ _(choice.item_name) }}{% if choice.qty != 1 %} × {{ frappe.format(choice.qty, {"fieldtype": "Float"}) }}{% endif %}
 			</option>
 			{% endfor %}
 		</select>

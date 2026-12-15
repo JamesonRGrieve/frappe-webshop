@@ -72,7 +72,7 @@
 	'align-items-start': align == 'Left',
 }) -%}
 {%- set col_size = 3 if is_full_width else 4 -%}
-{%- set title = item.web_item_name or item.item_name or item.item_code -%}
+{%- set title = _(item.web_item_name or item.item_name or item.item_code) -%}{# fork (languages) #}
 {%- set title = title[:50] + "..." if title|len > 50 else title -%}
 {%- set image = item.website_image -%}
 {%- set description = item.website_description or item.description-%}
@@ -146,7 +146,7 @@
 
 
 {%- macro wishlist_card(item, settings) %}
-{%- set title = item.web_item_name or ''-%}
+{%- set title = _(item.web_item_name) if item.web_item_name else '' -%}{# fork (languages) #}
 {%- set title = title[:90] + "..." if title|len > 90 else title -%}
 <div class="col-sm-3 wishlist-card">
 	<div class="card text-center">
@@ -382,7 +382,7 @@
 	</div>
 	<div class="r-item-info">
 		<a href="/{{ item.route or '#'}}" target="_blank">
-			{% set title = item.website_item_name %}
+			{% set title = _(item.website_item_name or '') %}{# fork (languages) #}
 			{{ title[:70] + "..." if title|len > 70 else title }}
 		</a>
 

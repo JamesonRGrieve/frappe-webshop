@@ -20,7 +20,7 @@
 		<tbody>
 			{% for line in lines %}
 			<tr>
-				<td>{{ line.item_name }}</td>
+				<td>{{ _(line.item_name) }}</td>
 				<td class="text-right">{{ frappe.format(line.delivered_qty, {"fieldtype": "Float"}) }}</td>
 				<td class="text-right">
 					<input type="number" class="form-control text-right" name="{{ qty_prefix }}{{ line.name }}"

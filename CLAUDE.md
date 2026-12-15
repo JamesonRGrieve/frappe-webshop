@@ -142,8 +142,8 @@ stores per site**.
   Member's creation time is the consent record, unticking withdraws, never added automatically. An `Email Unsubscribe`
   of the list or a global one marks the member unsubscribed (`record_unsubscribe`, after_insert) and is honoured by
   `is_opted_in` and Frappe's queue. `reminders.send_reminders` (hourly): each open cart with items, untouched for the
-  hours and not older than that plus the link days, of an opted-in address, gets one email (template
-  `templates/emails/abandoned_cart.html`, Frappe's signed unsubscribe for the Email Group) and is marked
+  hours and not older than that plus the link days, of an opted-in address, gets one email (the Email Template
+  Webshop Settings names, see **Customer emails**; Frappe's signed unsubscribe for the Email Group) and is marked
   `Quotation.abandoned_cart_reminded_on`. The link `reminders.restore_cart?token=` (cart|expiry|HMAC with the site's
   encryption key) makes the cart the logged-in owner's current one (a guest logs in first).
 
@@ -222,7 +222,21 @@ stores per site**.
   product page (`website_item.get_context`), the category page (`item_group.get_context`), the listing/search cards
   (`ProductQuery.query`) and the cart's item names (`cart_items.html`), each a marked line. `store.language_price_list`:
   a `webshop_price_list_resolver` hook (the router: the price list of the request's language row) replaces the store's
-  price list in `get_store_settings`, so a language can sell in its own currency.
+  price list in `get_store_settings`, so a language can sell in its own currency. FDM 2026-12-15 (v1 limit lifted):
+  the variant selector's attribute names and values (`variant_selector.utils.get_attributes_and_values` →
+  `text.translate_attribute`: `label` and `value_labels`, read by marked lines of `item_configure.js`; the values
+  themselves still select), and through `_()` in the templates the order page's (`order_macros.html`), return form's,
+  composite rows' and grouped print formats' item names and the product cards' titles (`macros.html`). The
+  specifications table and the category filters already pass their text through `_()`.
+- **Customer emails** (`webshop/webshop/emails/`, issue #12; patch `add_email_templates`): Email Templates shipped as
+  fixtures (`fixtures/email_template.json`: `Webshop Abandoned Cart`, `Webshop Order Confirmation`), chosen in
+  Webshop Settings (`abandoned_cart_email_template`, default the fixture; `order_confirmation_email_template`, empty =
+  no confirmation) and rendered by `mail.render` under `print_language` in the document's ERPNext `language`, so `_()`
+  in them finds Translation records. A cart takes the Public Site language of the request it is saved on
+  (`remember_language`, Quotation `before_validate`, from psr's `flags.public_site_language`), and the order mapped
+  from it keeps it. `send_order_confirmation` (Sales Order `on_submit`): a `Shopping Cart` order with a contact email
+  is confirmed by the chosen template through Frappe's queue. The cart reminder (`abandoned_carts.reminders.remind`)
+  renders its template the same way.
 
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 

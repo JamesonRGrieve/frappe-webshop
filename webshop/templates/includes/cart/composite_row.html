@@ -4,11 +4,11 @@
 <tr data-composite-id="{{ group.composite_id }}">
 	<td style="width: 60%;">
 		<div class="item-title mb-1 mr-3">
-			{% if group.route %}<a href="/{{ public_route(group.route) }}">{{ group.name }}</a>{% else %}{{ group.name }}{% endif %}
+			{% if group.route %}<a href="/{{ public_route(group.route) }}">{{ _(group.name) }}</a>{% else %}{{ _(group.name) }}{% endif %}
 		</div>
 		{% for line in group.lines %}
 		<div class="item-subtitle mr-2">
-			{{ line.get("web_item_name") or line.item_name }}
+			{{ _(line.get("web_item_name") or line.item_name) }}
 			{% if line.get("webshop_composite_unit_qty") and line.webshop_composite_unit_qty != 1 %}
 				× {{ frappe.format(line.webshop_composite_unit_qty, {"fieldtype": "Float"}) }}
 			{% endif %}

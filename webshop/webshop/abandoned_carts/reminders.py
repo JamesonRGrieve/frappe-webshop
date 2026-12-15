@@ -7,12 +7,15 @@ older than the link's validity on top of that are left alone, so turning reminde
 The email's unsubscribe link (Frappe's signed ``frappe.email.queue.unsubscribe``, for the store's Email Group) takes
 the address off the list; Frappe also skips an address that unsubscribed from it, or globally.
 
+The email is the Email Template Webshop Settings names (the ``Webshop Abandoned Cart`` fixture by default), in the
+cart's language (issue #12).
+
 The restore link (``restore_cart``) carries the cart and an expiry signed with the site's key. Opened by the cart's
 owner (a guest is sent to log in first), it makes that cart the one the shop shows and opens it."""
 
 import hashlib
 import hmac
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from urllib.parse import quote
 
 import frappe
@@ -21,6 +24,8 @@ from frappe.utils.data import add_to_date, get_url, now_datetime
 from frappe.utils.password import get_encryption_key
 from webshop.webshop.abandoned_carts.consent import Marketing, is_opted_in, marketing_settings
 from webshop.webshop.abandoned_carts.fields import REMINDED_ON
+from webshop.webshop.emails.fields import ABANDONED_CART_FIELD, ABANDONED_CART_TEMPLATE
+from webshop.webshop.emails.mail import render, store_name
 
 if TYPE_CHECKING:
 	from frappe.database.database import Row
@@ -61,18 +66,20 @@ def due_carts(store: str | None, settings: Marketing) -> list["Row"]:
 
 
 def remind(cart: "Row", store: str | None, settings: Marketing) -> None:
-	"""Emails ``cart``'s owner its reminder and marks the cart reminded."""
+	"""Emails ``cart``'s owner its reminder (the Email Template Webshop Settings names, in the cart's language;
+	fork, issue #12) and marks the cart reminded."""
 	doc = frappe.get_doc("Quotation", str(cart["name"]))
-	store_name = store and frappe.db.get_value("Webshop Store", store, "store_name")
+	template = frappe.db.get_single_value("Webshop Settings", ABANDONED_CART_FIELD) or ABANDONED_CART_TEMPLATE
+	context: dict[str, object] = {
+		"cart": doc,
+		"store_name": store_name(store),
+		"restore_url": restore_url(str(doc.name), settings.abandoned_cart_link_days),
+	}
+	subject, message = render(str(template), context, cast("str | None", doc.get("language")))
 	frappe.sendmail(
 		recipients=[str(cart["contact_email"])],
-		subject=_("You left something in your cart"),
-		template="abandoned_cart",
-		args={
-			"cart": doc,
-			"store_name": store_name or frappe.db.get_single_value("Website Settings", "app_name"),
-			"restore_url": restore_url(str(doc.name), settings.abandoned_cart_link_days),
-		},
+		subject=subject,
+		message=message,
 		reference_doctype="Email Group",
 		reference_name=settings.offers_email_group,
 		unsubscribe_message=_(UNSUBSCRIBE_MESSAGE),

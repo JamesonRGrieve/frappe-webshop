@@ -14,9 +14,10 @@
 			</div>
 		</div>
 		<div class="col-xs-8 col-sm-10">
+			<div class="font-weight-bold">{{ _(d.item_name) }}</div>{# fork (languages): the line's name in the request's language #}
 			{{ d.item_code }}
 			<div class="text-muted small item-description">
-				{{ html2text(d.description) | truncate(140) }}
+				{{ html2text(_(d.description or "")) | truncate(140) }}{# fork (languages) #}
 			</div>
 			<span class="text-muted mt-2 d-l-n order-qty">
 				{{ _("Qty ") }}({{ d.get_formatted("qty") }})
@@ -33,7 +34,7 @@
 			</div>
 		</div>
 		<div class="col-xs-8 col-sm-8">
-		   {{ d.item_name|truncate(25) }}
+		   {{ _(d.item_name)|truncate(25) }}{# fork (languages) #}
 			<div class="input-group number-spinner">
 				<span class="input-group-btn">
 					<button class="btn btn-light cart-btn" data-dir="dwn">

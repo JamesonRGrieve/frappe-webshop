@@ -15,6 +15,8 @@ from webshop.templates.pages import cart as cart_page
 from webshop.webshop.abandoned_carts import consent, reminders
 from webshop.webshop.abandoned_carts.fields import REMINDED_ON
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
+from webshop.webshop.emails.fields import ABANDONED_CART_TEMPLATE
+from webshop.webshop.emails.mail import render
 
 if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
@@ -192,7 +194,8 @@ class TestReminders(FrappeTestCase):
 		self.assertEqual(kwargs["recipients"], [EMAIL])
 		self.assertEqual((kwargs["reference_doctype"], kwargs["reference_name"]), ("Email Group", GROUP))
 		self.assertTrue(kwargs["unsubscribe_message"], "Frappe adds the unsubscribe link only with a message")
-		self.assertIn(cart, kwargs["args"]["restore_url"])
+		self.assertIn(cart, kwargs["message"], "the restore link")
+		self.assertTrue(kwargs["subject"], "the Email Template's subject")
 		self.assertTrue(frappe.db.get_value("Quotation", cart, REMINDED_ON))
 		self.send().assert_not_called()
 
@@ -227,14 +230,13 @@ class TestReminders(FrappeTestCase):
 		cart = make_cart(store=STORE)
 		sendmail = self.send()
 		sendmail.assert_called_once()
-		self.assertEqual(sendmail.call_args.kwargs["args"]["store_name"], STORE)
+		self.assertIn(STORE, sendmail.call_args.kwargs["message"], "the store's name")
 		self.assertTrue(frappe.db.get_value("Quotation", cart, REMINDED_ON))
 
 	def test_the_email_renders(self):
 		cart = frappe.get_doc("Quotation", make_cart())
-		html: str = frappe.render_template(
-			"templates/emails/abandoned_cart.html", {"cart": cart, "store_name": "Shop", "restore_url": "/r"}
-		)
+		context: dict[str, object] = {"cart": cart, "store_name": "Shop", "restore_url": "/r"}
+		_subject, html = render(ABANDONED_CART_TEMPLATE, context, None)
 		self.assertIn(str(cart.items[0].item_name), html)
 		self.assertIn('href="/r"', html)
 
