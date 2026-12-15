@@ -1,18 +1,26 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Subscriptions (fork, issue #11) against a real test site: a Website Item's selling plans, a cart line put on
-one and priced at its plan's rate, the checks on a plan line, the Sales Order starting a Subscription one interval
-later, a renewal invoice getting a draft Delivery Note to the order's address, and cancelling the order."""
+one and priced at its plan's rate (plus its options' surcharge), a composite put on its own plan, the checks on a
+plan line, the Sales Order starting a Subscription one interval later (with plan rows for a surcharge and for a
+composite's parts), a renewal invoice's Delivery Note to the order's address (submitted when the stock is there,
+else a draft and a ToDo for the Stock User role), and cancelling the order."""
+
+import json
 
 from typing import TYPE_CHECKING, cast
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
-from frappe.tests.utils import FrappeTestCase
+from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
+from frappe.tests.utils import FrappeTestCase, change_settings
 from frappe.utils.data import add_months, getdate, nowdate
 from webshop.patches.add_subscriptions import execute as run_subscriptions_patch
+from webshop.webshop.composites.fields import COMPOSITE_ID, COMPOSITE_ITEM, UNIT_QTY
+from webshop.webshop.composites.test_composites import BASE, EXTRA, PC, make_composite
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
+from webshop.webshop.product_options.fields import BASE_RATE, OPTIONS, OPTIONS_RATE
 from webshop.webshop.shopping_cart import cart
 from webshop.webshop.subscriptions import plans
 from webshop.webshop.subscriptions.fields import LINE_PLAN, LINE_SUBSCRIPTION, SUBSCRIPTION_ORDER
@@ -21,6 +29,7 @@ if TYPE_CHECKING:
 	from erpnext.accounts.doctype.subscription.subscription import Subscription
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from erpnext.selling.doctype.sales_order.sales_order import SalesOrder
+	from erpnext.stock.doctype.delivery_note.delivery_note import DeliveryNote
 	from webshop.webshop.subscriptions.fields import PlanDocument, PlanLine
 
 test_dependencies = ["Item", "Price List", "Customer Group", "Customer"]
@@ -29,6 +38,20 @@ ITEM = "_Test Item"
 SUBSCRIPTION_PLAN = "_Test Webshop Monthly"
 SELLING_PLAN = "_Test Webshop Every Month"
 SERVICE = "_Test Webshop Service"
+COMPOSITE_SUBSCRIPTION_PLAN = "_Test Webshop PC Monthly"
+COMPOSITE_PLAN = "_Test Webshop PC Every Month"
+SURCHARGE = json.dumps(
+	[
+		{
+			"option": "_Test Option",
+			"label": "Colour",
+			"type": "Select",
+			"value": "Red",
+			"price_type": "Flat",
+			"price_modifier": 10,
+		}
+	]
+)
 
 
 def make_plans() -> None:
@@ -57,6 +80,48 @@ def make_plans() -> None:
 	web_item.save()
 
 
+def make_composite_plan() -> str:
+	"""The composite PC on a monthly plan of its own; its Website Item's name."""
+	web_item = make_composite()
+	if not frappe.db.exists("Subscription Plan", COMPOSITE_SUBSCRIPTION_PLAN):
+		plan = {
+			"doctype": "Subscription Plan",
+			"plan_name": COMPOSITE_SUBSCRIPTION_PLAN,
+			"item": PC,
+			"currency": "INR",
+			"price_determination": "Fixed Rate",
+			"cost": 0,
+			"billing_interval": "Month",
+			"billing_interval_count": 1,
+		}
+		frappe.get_doc(plan).insert()
+	if not frappe.db.exists("Webshop Selling Plan", COMPOSITE_PLAN):
+		selling_plan = {
+			"doctype": "Webshop Selling Plan",
+			"plan_name": COMPOSITE_PLAN,
+			"label": "Every month",
+			"subscription_plan": COMPOSITE_SUBSCRIPTION_PLAN,
+		}
+		frappe.get_doc(selling_plan).insert()
+	web_item.set("selling_plans", [{"selling_plan": COMPOSITE_PLAN}])
+	web_item.save()
+	return str(web_item.name)
+
+
+def composite_lines(web_item: str, plan: str | None = COMPOSITE_PLAN) -> list[dict[str, object]]:
+	"""A composite's two part lines (2 x _Test Item at 100, 4 x _Test Item 2 at 50) on ``plan``."""
+	group = {COMPOSITE_ID: "_test_pc", COMPOSITE_ITEM: web_item, LINE_PLAN: plan}
+	return [
+		{"item_code": BASE, "qty": 2, "rate": 100, UNIT_QTY: 1, **group},
+		{"item_code": EXTRA, "qty": 4, "rate": 50, UNIT_QTY: 2, **group},
+	]
+
+
+def quotation_of(lines: list[dict[str, object]]) -> PlanDocument:
+	"""An unsaved INR Quotation of ``lines``."""
+	return cast("PlanDocument", frappe.get_doc({"doctype": "Quotation", "currency": "INR", "items": lines}))
+
+
 def make_service() -> str:
 	"""A non-stock Item: nothing to ship."""
 	if not frappe.db.exists("Item", SERVICE):
@@ -72,10 +137,11 @@ def make_service() -> str:
 	return SERVICE
 
 
-def plan_order() -> "SalesOrder":
-	"""A submitted Sales Order of one _Test Item line on the plan."""
-	order: SalesOrder = make_sales_order(item_code=ITEM, qty=2, rate=100, do_not_save=True)
+def plan_order(qty: float = 2, options: str | None = None) -> "SalesOrder":
+	"""A submitted Sales Order of one _Test Item line on the plan, ``qty`` of them with ``options``."""
+	order: SalesOrder = make_sales_order(item_code=ITEM, qty=qty, rate=100, do_not_save=True)
 	order.items[0].set(LINE_PLAN, SELLING_PLAN)
+	order.items[0].set(OPTIONS, options)
 	order.insert()
 	order.submit()
 	return order
@@ -140,11 +206,7 @@ class TestSubscriptions(FrappeTestCase):
 		self.assertFalse(plans.price_lines(cast("PlanDocument", quotation)), "priced once")
 
 	def test_a_plan_line_must_fit(self):
-		for change in (
-			{"item_code": "_Test Item 2"},
-			{"webshop_options": '[{"option": "x"}]'},
-			{"webshop_composite_id": "abc"},
-		):
+		for change in ({"item_code": "_Test Item 2"}, {"webshop_composite_id": "abc"}):
 			with self.assertRaises(frappe.ValidationError, msg=str(change)):
 				plans.check_line(*plan_document("INR", **change))
 		with self.assertRaises(frappe.ValidationError):
@@ -190,8 +252,8 @@ class TestSubscriptions(FrappeTestCase):
 		order.cancel()
 		self.assertEqual(frappe.db.get_value("Subscription", name, "status"), "Cancelled")
 
-	def test_a_renewal_invoice_gets_a_delivery_note(self):
-		order = plan_order()
+	def test_a_renewal_short_of_stock_stays_a_draft(self):
+		order = plan_order(qty=100000)
 		subscription = subscription_of(order)
 		name = str(subscription.name)
 		subscription.process(posting_date=subscription.start_date)
@@ -201,8 +263,12 @@ class TestSubscriptions(FrappeTestCase):
 		fields = ["parent", "warehouse", "qty"]
 		note = frappe.db.get_value("Delivery Note Item", filters, fields, as_dict=True)
 		assert note is not None
-		self.assertEqual((note["warehouse"], note["qty"]), (order.items[0].warehouse, 2))
+		self.assertEqual((note["warehouse"], note["qty"]), (order.items[0].warehouse, 100000))
 		self.assertEqual(frappe.db.get_value("Delivery Note", str(note["parent"]), "docstatus"), 0)
+		todo = frappe.db.get_value(
+			"ToDo", {"reference_name": note["parent"], "role": plans.STOCK_ROLE}, "description"
+		)
+		self.assertIn(ITEM, str(todo), "the Stock User role is told which line is short")
 		self.assertIsNone(plans.deliver_renewal(frappe.get_doc({"doctype": "Sales Invoice", "items": []})))
 		renewal = {"doctype": "Sales Invoice", "subscription": name, "items": [{"item_code": ITEM}]}
 		frappe.db.set_value("Subscription", name, SUBSCRIPTION_ORDER, None)
@@ -212,3 +278,102 @@ class TestSubscriptions(FrappeTestCase):
 		self.assertIsNone(plans.deliver_renewal(frappe.get_doc(renewal)), "nothing to ship")
 		monthly = plans.next_start(getdate(nowdate()), plans.Plan(name=SUBSCRIPTION_PLAN))
 		self.assertEqual(getdate(monthly), getdate(add_months(nowdate(), 1)), "Month by default")
+
+	def test_a_renewal_with_its_stock_is_submitted(self):
+		order = plan_order()
+		make_stock_entry(item_code=ITEM, target=order.items[0].warehouse, qty=10, basic_rate=50)
+		subscription = subscription_of(order)
+		subscription.process(posting_date=subscription.start_date)
+		invoice = frappe.db.get_value("Sales Invoice", {"subscription": subscription.name, "docstatus": 1})
+		note = frappe.db.get_value("Delivery Note Item", {"against_sales_invoice": invoice}, "parent")
+		self.assertEqual(frappe.db.get_value("Delivery Note", str(note), "docstatus"), 1)
+		self.assertFalse(frappe.db.exists("ToDo", {"reference_name": note}))
+
+	def test_a_refused_submit_leaves_a_draft_and_a_todo(self):
+		order = plan_order()
+		subscription = subscription_of(order)
+		with (
+			patch.object(plans, "short_lines", return_value=[]),
+			patch.object(plans, "submit_note", return_value="_Test refusal"),
+		):
+			subscription.process(posting_date=subscription.start_date)
+		invoice = frappe.db.get_value("Sales Invoice", {"subscription": subscription.name, "docstatus": 1})
+		note = frappe.db.get_value("Delivery Note Item", {"against_sales_invoice": invoice}, "parent")
+		self.assertEqual(frappe.db.get_value("Delivery Note", str(note), "docstatus"), 0)
+		todo = frappe.db.get_value("ToDo", {"reference_name": note}, "description")
+		self.assertIn("_Test refusal", str(todo))
+
+	def test_submit_note_undoes_only_a_refused_submit(self):
+		mock = MagicMock()
+		note = cast("DeliveryNote", mock)
+		mock.submit.side_effect = frappe.ValidationError("_Test no serial")
+		self.assertEqual(plans.submit_note(note), "_Test no serial")
+		mock.submit.side_effect = None
+		self.assertIsNone(plans.submit_note(note))
+
+	def test_a_plan_line_with_options_adds_their_surcharge(self):
+		quotation = cart_quotation()
+		quotation.items[0].set(LINE_PLAN, SELLING_PLAN)
+		quotation.items[0].set(OPTIONS, SURCHARGE)
+		quotation.save()
+		row = quotation.items[0]
+		priced = (row.price_list_rate, row.rate, row.get(BASE_RATE), row.get(OPTIONS_RATE))
+		self.assertEqual(priced, (90, 90, 80, 10))
+		self.assertFalse(plans.price_lines(cast("PlanDocument", quotation)), "priced once")
+		quotation.save()
+		self.assertEqual(quotation.items[0].rate, 90, "the options' own pricing agrees")
+
+	def test_the_surcharge_renews_as_a_plan_row_of_its_own(self):
+		order = plan_order(options=SURCHARGE)
+		rows = [(row.plan, row.qty) for row in subscription_of(order).plans]
+		self.assertEqual(rows[0], (SUBSCRIPTION_PLAN, 2))
+		surcharge = frappe.db.get_value("Subscription Plan", rows[1][0], ["item", "cost"], as_dict=True)
+		assert surcharge is not None
+		self.assertEqual((surcharge["item"], surcharge["cost"], rows[1][1]), (plans.SURCHARGE_ITEM, 10, 2))
+		again = plan_order(options=SURCHARGE)
+		self.assertEqual(subscription_of(again).plans[1].plan, rows[1][0], "the surcharge's plan is reused")
+
+	def test_a_composite_on_a_plan(self):
+		web_item = make_composite_plan()
+		order: SalesOrder = make_sales_order(item_code=ITEM, qty=1, rate=100, do_not_save=True)
+		where = {"delivery_date": order.items[0].delivery_date, "warehouse": order.items[0].warehouse}
+		order.set("items", [])
+		for line in composite_lines(web_item):
+			order.append("items", {**line, **where})
+		order.insert()
+		self.assertEqual([row.rate for row in order.items], [100, 50], "each part keeps its own price")
+		order.submit()
+		names = {frappe.db.get_value("Sales Order Item", row.name, LINE_SUBSCRIPTION) for row in order.items}
+		self.assertEqual(len(names), 1, "one Subscription for the composite")
+		subscription = cast("Subscription", frappe.get_doc("Subscription", str(names.pop())))
+		rows = subscription.plans
+		parts = [(frappe.db.get_value("Subscription Plan", r.plan, "item"), r.qty) for r in rows]
+		self.assertEqual(parts, [(BASE, 2), (EXTRA, 4)])
+
+	def test_a_composite_shares_one_plan(self):
+		web_item = make_composite_plan()
+		self.assertEqual(plans.webshop_plan_item(cast("PlanLine", frappe._dict(item_code=BASE))), BASE)
+		lines = composite_lines(web_item)
+		lines[1][LINE_PLAN] = None
+		doc = quotation_of(lines)
+		with self.assertRaises(frappe.ValidationError):
+			plans.check_line(doc, doc.items[0])
+		lines[0][LINE_PLAN] = SELLING_PLAN
+		lines[1][LINE_PLAN] = SELLING_PLAN
+		doc = quotation_of(lines)
+		with self.assertRaises(frappe.ValidationError, msg="a part on its item's own plan"):
+			plans.check_line(doc, doc.items[0])
+
+	def test_the_cart_puts_a_whole_composite_on_a_plan(self):
+		web_item = make_composite_plan()
+		quotation = cart_quotation()
+		for line in composite_lines(web_item, plan=None):
+			quotation.append("items", line)
+		with (
+			patch.object(cart, "_get_cart_quotation", return_value=quotation),
+			patch.object(cart, "apply_cart_settings"),
+			change_settings("Selling Settings", {"allow_multiple_items": 1}),
+		):
+			plans.set_line_plan(str(quotation.items[1].name), COMPOSITE_PLAN)
+			got = [row.get(LINE_PLAN) for row in quotation.items]
+			self.assertEqual(got, [None, COMPOSITE_PLAN, COMPOSITE_PLAN], "every part, and only them")

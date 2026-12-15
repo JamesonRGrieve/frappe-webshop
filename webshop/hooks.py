@@ -36,6 +36,7 @@ jinja = {
 		"webshop.webshop.composites.composite.webshop_composite_group",
 		# fork (subscriptions): a product's selling plans (product page, cart line)
 		"webshop.webshop.subscriptions.plans.webshop_selling_plans",
+		"webshop.webshop.subscriptions.plans.webshop_plan_item",
 	]
 }
 
@@ -133,7 +134,7 @@ doc_events = {
 			"webshop.webshop.product_options.options.before_validate",  # fork (product options)
 			"webshop.webshop.subscriptions.plans.before_validate",  # fork (subscriptions)
 		],
-		# fork (subscriptions): a webshop subscription's renewal invoice gets a draft Delivery Note
+		# fork (subscriptions): a webshop subscription's renewal invoice gets its Delivery Note
 		"on_submit": ["webshop.webshop.subscriptions.plans.deliver_renewal"],
 	},
 	# fork (discount limits): coupon eligibility and per-customer limits on POS sales too (issue #3)

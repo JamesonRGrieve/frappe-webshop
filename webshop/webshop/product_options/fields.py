@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 	class OptionLine(Protocol):
 		"""A Quotation, Sales Order or Sales Invoice line with its chosen options."""
 
-		name: str
+		name: str | None
 		item_code: str
 		item_name: str
 		idx: int

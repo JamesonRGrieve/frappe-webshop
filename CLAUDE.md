@@ -204,9 +204,17 @@ stores per site**.
   ERPNext Subscription per plan line one interval after the order date (`start_subscriptions`; generated at the
   beginning of each period, invoices submitted; the line keeps `webshop_subscription`, the Subscription
   `webshop_sales_order`); renewals are ERPNext's own invoices, and a submitted renewal invoice of a webshop
-  subscription gets a **draft** Delivery Note to the order's address via ERPNext's Sales Invoice → Delivery Note
-  mapping (`deliver_renewal`), so billing stays single and stock moves on its submit. Cancelling the order cancels its
-  subscriptions. v1 limit: a plan line carries no options (#9) and isn't part of a composite (#10) (refused).
+  subscription gets a Delivery Note to the order's address via ERPNext's Sales Invoice → Delivery Note mapping
+  (`deliver_renewal`), so billing stays single. FDM 2026-12-15: it is submitted when every stock line's quantity is in
+  its warehouse (`short_lines`, Bin `actual_qty`; a refused submit is undone to a savepoint, `submit_note`); otherwise
+  it stays a draft and a ToDo for the Stock User role names the short lines (`ask_stock_users`). Cancelling the order
+  cancels its subscriptions. **Options on a plan line** (FDM 2026-12-15): priced at the plan's rate plus the options'
+  surcharge on it (`price_lines` sets the options' base to the plan's rate, so both hooks agree); the Subscription
+  gets a second plan row for the surcharge, a Subscription Plan of the non-stock `Webshop Options Surcharge` Item
+  (made on demand) at that rate, found again by item, rate, currency and interval (`rate_plan`). **A composite on a
+  plan**: the composite's own Item lists the plans (`plan_item`, Jinja `webshop_plan_item`); the composite's cart row
+  picks one for all of its lines (`set_line_plan`); each part keeps its own price, all parts share the plan
+  (`check_line`), and its one Subscription has a plan row per part at the rate paid (`subscription_rows`).
 
 - **Languages** (`webshop/webshop/translations/`, issue #12, with frappe-public-site-router #4, which sets
   `frappe.local.lang` from a Public Site's language prefix or host). Product and category text comes from Frappe's
