@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 	class OptionLine(Protocol):
 		"""A Quotation, Sales Order or Sales Invoice line with its chosen options."""
 
+		name: str
 		item_code: str
 		item_name: str
 		idx: int
@@ -25,6 +26,8 @@ if TYPE_CHECKING:
 		webshop_options: str | None
 		webshop_options_rate: float
 		webshop_options_base_rate: float | None
+
+		def get(self, key: str, /) -> object: ...
 
 		def precision(self, fieldname: str, /) -> int | None: ...
 

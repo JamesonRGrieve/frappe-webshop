@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Product options (fork, issue #9) against a real test site: the options a product offers, the checks on a
 customer's choice (choices, dates, text, private uploaded files), their price on the Quotation line and on the Sales
-Order made from it, saved again without adding them twice, and the product page's add-to-cart."""
+Order made from it, saved again without adding them twice, the product page's add-to-cart (a line per
+configuration) and the cart row's quantity and removal."""
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
 from erpnext.selling.doctype.quotation.quotation import make_sales_order
 from erpnext.selling.doctype.quotation.test_quotation import make_quotation
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests.utils import FrappeTestCase, change_settings
 from frappe.utils.data import add_days, nowdate
 from webshop.patches.add_product_options import execute as run_product_options_patch
+from webshop.webshop.composites.fields import is_upstream_line
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
 from webshop.webshop.product_options import options
 from webshop.webshop.product_options.fields import BASE_RATE, OPTIONS, OPTIONS_RATE
@@ -100,6 +104,17 @@ PERCENT: Choice = {
 	"price_type": "Percentage",
 	"price_modifier": 10,
 }
+
+
+@contextmanager
+def in_cart(cart: "Quotation") -> Iterator[None]:
+	"""The cart helpers answering with ``cart``."""
+	with (
+		patch.object(options.cart, "_get_cart_quotation", return_value=cart),
+		patch.object(options.cart, "apply_cart_settings"),
+		patch.object(options.cart, "set_cart_count"),
+	):
+		yield
 
 
 class TestProductOptions(FrappeTestCase):
@@ -214,22 +229,80 @@ class TestProductOptions(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			options.validate(cart)
 
+	def lines(self, cart: "Quotation") -> list[tuple[str, float, float]]:
+		"""Each cart line's item, quantity and per-unit options price."""
+		selling = cast("OptionsDocument", cart)
+		return [(row.item_code, row.qty, row.webshop_options_rate or 0) for row in selling.items]
+
 	def test_add_to_cart_with_options(self):
 		art = private_file()
 		cart = new_quotation(1)
 		cart.items[0].price_list_rate = 100
 		cart.insert()
-		with (
-			patch.object(options.cart, "_get_cart_quotation", return_value=cart),
-			patch.object(options.cart, "apply_cart_settings"),
-			patch.object(options.cart, "set_cart_count"),
-		):
-			chosen = json.dumps({COLOUR: "Red", ARTWORK: file_url(art)})
-			self.assertEqual(options.add_to_cart_with_options(ITEM, 3, chosen), {"name": cart.name})
-			self.assertEqual((cart.items[0].qty, cart.items[0].price_list_rate), (3, 110))
-			self.assertEqual(frappe.db.get_value("File", str(art.name), "attached_to_name"), cart.name)
-			cart.set("items", [])
-			options.add_to_cart_with_options(ITEM, 0, {COLOUR: "Blue"})
-			self.assertEqual((len(cart.items), cart.items[0].qty), (1, 1))
+		with in_cart(cart):
+			with change_settings("Selling Settings", {"allow_multiple_items": 1}):
+				chosen = json.dumps({COLOUR: "Red", ARTWORK: file_url(art)})
+				self.assertEqual(options.add_to_cart_with_options(ITEM, 3, chosen), {"name": cart.name})
+				self.assertEqual(self.lines(cart), [(ITEM, 1, 0), (ITEM, 3, 10)], "a line of its own")
+				self.assertEqual(frappe.db.get_value("File", str(art.name), "attached_to_name"), cart.name)
+				options.add_to_cart_with_options(ITEM, 2, chosen)
+				self.assertEqual(
+					self.lines(cart), [(ITEM, 1, 0), (ITEM, 5, 10)], "the same choices: added"
+				)
+				options.add_to_cart_with_options(ITEM, 0, {COLOUR: "Blue"})
+				self.assertEqual(len(cart.items), 3, "other choices: another line")
+				self.assertEqual(cart.items[2].qty, 1)
 			with self.assertRaises(frappe.ValidationError):
 				options.add_to_cart_with_options(ITEM, 1, "[1]")
+			cart.set("items", [])
+			options.add_to_cart_with_options(ITEM, 1, {COLOUR: "Blue"})
+			self.assertEqual(self.lines(cart), [(ITEM, 1, 0)], "the item's only line needs no setting")
+
+	def test_a_second_configuration_needs_the_selling_setting(self):
+		cart = new_quotation(1)
+		cart.items[0].price_list_rate = 100
+		cart.items[0].set(OPTIONS, json.dumps(options.choose(ITEM, {COLOUR: "Red"})))
+		cart.insert()
+		with in_cart(cart):
+			with change_settings("Selling Settings", {"allow_multiple_items": 0}):
+				options.add_to_cart_with_options(ITEM, 1, {COLOUR: "Red"})
+				self.assertEqual(
+					[row.qty for row in cart.items], [2], "the same configuration needs no setting"
+				)
+				with self.assertRaises(frappe.ValidationError) as refused:
+					options.add_to_cart_with_options(ITEM, 1, {COLOUR: "Blue"})
+		self.assertIn("Selling Settings", str(refused.exception), "the app's refusal, not ERPNext's")
+
+	def test_a_line_with_options_is_not_upstreams(self):
+		self.assertFalse(is_upstream_line(cast("Document", option_line(json.dumps([FLAT])))))
+		for plain in (None, "", "[]"):
+			row = frappe.get_doc({"doctype": "Quotation Item", OPTIONS: plain})
+			self.assertTrue(is_upstream_line(row), repr(plain))
+
+	def test_the_cart_row_changes_and_removes_its_line(self):
+		cart = new_quotation(1)
+		cart.items[0].price_list_rate = 100
+		cart.items[0].set(OPTIONS, json.dumps(options.choose(ITEM, {COLOUR: "Red", ENGRAVING: "<b>Hi</b>"})))
+		cart.insert()
+		line = str(cart.items[0].name)
+		shown = options.webshop_line_choices(cast("OptionLine", cart.items[0]))
+		shown_pairs = [(c.label, c.display) for c in shown]
+		self.assertEqual(shown_pairs, [("Colour", "Red"), ("Engraving", "<b>Hi</b>")])
+		with in_cart(cart):
+			self.assertEqual(options.update_option_line(line, 4), {"name": cart.name})
+			self.assertEqual(cart.items[0].qty, 4)
+			with self.assertRaises(frappe.ValidationError):
+				options.update_option_line("_Test No Such Line", 1)
+			self.assertEqual(options.update_option_line(line, 0), {"name": None})
+		self.assertFalse(frappe.db.exists("Quotation", cart.name), "an emptied cart is deleted")
+
+	def test_removing_one_line_keeps_the_others(self):
+		cart = new_quotation(1)
+		cart.items[0].price_list_rate = 100
+		with change_settings("Selling Settings", {"allow_multiple_items": 1}):
+			red = cart.append("items", {"item_code": ITEM, "qty": 1, "price_list_rate": 100})
+			red.set(OPTIONS, json.dumps(options.choose(ITEM, {COLOUR: "Red"})))
+			cart.insert()
+			with in_cart(cart):
+				options.update_option_line(str(cart.items[1].name), 0)
+		self.assertEqual([row.get(OPTIONS) for row in cart.items], [None])

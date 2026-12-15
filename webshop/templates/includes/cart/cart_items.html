@@ -20,7 +20,9 @@
 
 {% for d in doc.items %}
 	{# fork (composites): a composite's lines show as one row #}
-	{% if d.get("webshop_composite_id") %}{% include "webshop/templates/includes/cart/composite_row.html" %}{% else %}
+	{% if d.get("webshop_composite_id") %}{% include "webshop/templates/includes/cart/composite_row.html" %}
+	{# fork (product options): a line per configuration, changed by its own row (options_row.html) #}
+	{% elif d.get("webshop_options") and d.webshop_options != "[]" %}{% include "webshop/templates/includes/cart/options_row.html" %}{% else %}
 	<tr data-name="{{ d.name }}">
 		<td style="width: 60%;">
 			<div class="d-flex">

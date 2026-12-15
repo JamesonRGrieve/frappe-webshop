@@ -6,8 +6,11 @@ A Website Item lists its options (``product_options``; a variant without its own
 On the product page the customer fills them in (``templates/includes/product_options.html``, posted by
 ``public/js/product_options.js`` to ``add_to_cart_with_options``): a choice must be one of the option's, a date a
 date, a text at most ``TEXT_LIMIT`` characters, a file one the logged-in customer uploaded as private, within the
-option's size and of an allowed type (it is attached to the cart). The cart holds one configuration per item, as
-upstream's cart holds one line per item: adding again replaces it.
+option's size and of an allowed type (it is attached to the cart). The cart holds one line per configuration: adding
+the same choices again adds to that line's quantity, other choices make a line of their own. Such a line isn't
+upstream's (``is_upstream_line``: upstream's cart finds lines by item code), so the cart shows it on its own row
+(``templates/includes/cart/options_row.html``), changed or removed by ``update_option_line``. A second line of one
+item needs Selling Settings' ``allow_multiple_items`` (ERPNext's rule); without it the add is refused by name.
 
 The line keeps the choices with their prices as JSON (``webshop_options``), so the price stays what was chosen.
 Their per-unit price (``webshop_options_rate``: flat amounts, and percentages of the line's price list rate before
@@ -26,7 +29,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, escape_html, flt, getdate
-from webshop.webshop.composites.fields import is_upstream_line
+from webshop.webshop.composites.fields import COMPOSITE_ID
 from webshop.webshop.product_options.fields import PRODUCT_OPTIONS
 from webshop.webshop.shopping_cart import cart
 
@@ -73,6 +76,14 @@ class ShownOption:
 	values: list[ShownValue]
 	accept: str
 	description: str | None
+
+
+@dataclass(frozen=True)
+class ShownChoice:
+	"""A line's chosen option, as the cart row shows it."""
+
+	label: str
+	display: str
 
 
 def website_item_of(item_code: str) -> str | None:
@@ -212,6 +223,11 @@ def display(choice: Choice) -> str:
 	return cstr(choice.get("value"))
 
 
+def webshop_line_choices(row: "OptionLine") -> list[ShownChoice]:
+	"""Jinja (the cart row): the line's chosen options, each as its label and the value shown."""
+	return [ShownChoice(label=choice["label"], display=display(choice)) for choice in line_choices(row)]
+
+
 def line_choices(row: "OptionLine") -> list[Choice]:
 	try:
 		choices: object = json.loads(row.webshop_options or "[]")
@@ -266,31 +282,82 @@ def validate(doc: "Document", _method: str | None = None) -> None:
 def add_to_cart_with_options(
 	item_code: str, qty: float = 1, options: str | dict[str, str] | None = None
 ) -> dict[str, str]:
-	"""The product page's add-to-cart with options: ``item_code``'s cart line, its options ``options`` (option →
-	value, JSON) checked and priced. The cart holds one line per item, so this replaces an earlier choice."""
+	"""The product page's add-to-cart with options: ``item_code`` with its options ``options`` (option → value,
+	JSON) checked and priced. The same choices again add ``qty`` to their line; other choices get a line of their
+	own. Its cart's name."""
 	chosen: object = json.loads(options) if isinstance(options, str) else options or {}
 	if not isinstance(chosen, dict):
 		frappe.throw(_("Options must be given by option name."))
 	choices = choose(item_code, cast("dict[str, object]", chosen))
 	quotation = cast("Quotation", cart._get_cart_quotation())
-	rows = [row for row in quotation.items if row.item_code == item_code and is_upstream_line(row)]
-	if rows:
-		row = cast("OptionLine", rows[0])
+	row = same_configuration(cast("OptionsDocument", quotation), item_code, choices)
+	if row:
+		row.qty = flt(row.qty) + (flt(qty) or 1)
 	else:
 		warehouse = frappe.get_cached_value("Website Item", {"item_code": item_code}, "website_warehouse")
-		row = cast("OptionLine", quotation.append("items", {"item_code": item_code, "warehouse": warehouse}))
-	row.qty = flt(qty) or 1
-	row.webshop_options = json.dumps(choices)
+		fields = {"item_code": item_code, "warehouse": warehouse, "qty": flt(qty) or 1}
+		row = cast("OptionLine", quotation.append("items", fields))
+		row.webshop_options = json.dumps(choices) if choices else None
+		refuse_repeated_item(cast("OptionsDocument", quotation), item_code)
+	save_cart(quotation)
+	for choice in choices:
+		if choice["type"] == "File":
+			attach(choice["value"], str(quotation.name))
+	return {"name": str(quotation.name)}
+
+
+def same_configuration(doc: OptionsDocument, item_code: str, choices: list[Choice]) -> OptionLine | None:
+	"""``doc``'s line of ``item_code`` with exactly ``choices`` (none: a plain line), not part of a composite."""
+	for row in doc.items:
+		if row.item_code == item_code and not row.get(COMPOSITE_ID) and line_choices(row) == choices:
+			return row
+	return None
+
+
+def refuse_repeated_item(doc: OptionsDocument, item_code: str) -> None:
+	"""A new configuration of an item already in the cart is a second line of it, which ERPNext allows only with
+	Selling Settings' ``allow_multiple_items``: refused here by name, not by ERPNext's generic duplicate-row error."""
+	if sum(1 for row in doc.items if row.item_code == item_code) < 2:
+		return
+	# Uncached: the request's value cache keeps a single's value after the settings are saved.
+	if frappe.db.get_single_value("Selling Settings", "allow_multiple_items", cache=False):
+		return
+	message = _(
+		"{0} is already in the cart with other options, and an item can be on more than one cart line only when "
+		'"{1}" is turned on in Selling Settings.'
+	)
+	setting = _("Allow Item to Be Added Multiple Times in a Transaction")
+	frappe.throw(message.format(frappe.bold(item_code), setting), title=_("Already in the Cart"))
+
+
+@frappe.whitelist(methods=["POST"])
+def update_option_line(line: str, qty: float) -> dict[str, str | None]:
+	"""The cart line ``line`` (one with options) made ``qty``; 0 removes it. Its cart's name, None once empty."""
+	quotation = cast("Quotation", cart._get_cart_quotation())
+	selling = cast("OptionsDocument", quotation)
+	row = next((row for row in selling.items if row.name == line and line_choices(row)), None)
+	if not row:
+		frappe.throw(_("That item is no longer in the cart."))
+	if flt(qty) <= 0:
+		quotation.set("items", [other for other in selling.items if other.name != line])
+	else:
+		row.qty = flt(qty)
+	if not quotation.items:
+		with cart.system_permissions():
+			quotation.delete()
+		cart.set_cart_count(None)
+		return {"name": None}
+	save_cart(quotation)
+	return {"name": str(quotation.name)}
+
+
+def save_cart(quotation: "Quotation") -> None:
 	cart.apply_cart_settings(quotation=quotation)
 	quotation.flags.ignore_permissions = True
 	quotation.payment_schedule = []
 	with cart.system_permissions():
 		quotation.save()
 	cart.set_cart_count(quotation)
-	for choice in choices:
-		if choice["type"] == "File":
-			attach(choice["value"], str(quotation.name))
-	return {"name": str(quotation.name)}
 
 
 def attach(file_url: str, quotation: str) -> None:

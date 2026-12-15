@@ -8,6 +8,7 @@ them; they exist for the type checker only."""
 from typing import TYPE_CHECKING
 
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from webshop.webshop.product_options.fields import OPTIONS
 
 if TYPE_CHECKING:
 	from typing import Protocol
@@ -94,8 +95,9 @@ LINE_FIELDS = [
 
 
 def is_upstream_line(row: "Document") -> bool:
-	"""Upstream's cart (``update_cart``) finds and removes lines by item code: composite lines aren't its own."""
-	return not row.get(COMPOSITE_ID)
+	"""Upstream's cart (``update_cart``) finds and removes lines by item code: composite lines and lines with product
+	options (#9: one item may be on several, one per configuration) aren't its own."""
+	return not row.get(COMPOSITE_ID) and row.get(OPTIONS) in (None, "", "[]")
 
 
 def add_composite_fields():

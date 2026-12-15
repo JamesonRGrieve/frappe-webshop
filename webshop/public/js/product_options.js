@@ -1,5 +1,6 @@
 // fork (product options, issue #9): on a product page with options, add-to-cart sends them along. The
-// options form is templates/includes/product_options.html; files are uploaded first, as private files.
+// options form is templates/includes/product_options.html; files are uploaded first, as private files. A cart
+// line with options (templates/includes/cart/options_row.html) is changed or removed by its own line.
 const FORM_ID = "webshop-product-options";
 const ADD_WITH_OPTIONS = "/api/method/webshop.webshop.product_options.options.add_to_cart_with_options";
 
@@ -137,3 +138,35 @@ document.addEventListener(
 	},
 	true,
 );
+
+const UPDATE_LINE = "/api/method/webshop.webshop.product_options.options.update_option_line";
+
+/**
+ * Sets the cart line `line` (one with options) to `qty` (0 removes it), then reloads the cart.
+ * @param {string} line
+ * @param {string} qty
+ */
+async function update_option_line(line, qty) {
+	const body = new FormData();
+	body.append("line", line);
+	body.append("qty", qty);
+	try {
+		await post(UPDATE_LINE, body);
+	} finally {
+		window.location.reload();
+	}
+}
+
+document.addEventListener("change", (event) => {
+	const input = event.target;
+	if (input instanceof HTMLInputElement && input.classList.contains("webshop-option-qty")) {
+		update_option_line(input.getAttribute("data-line") || "", input.value);
+	}
+});
+
+document.addEventListener("click", (event) => {
+	const button = event.target instanceof Element ? event.target.closest(".webshop-remove-option-line") : null;
+	if (button) {
+		update_option_line(button.getAttribute("data-line") || "", "0");
+	}
+});

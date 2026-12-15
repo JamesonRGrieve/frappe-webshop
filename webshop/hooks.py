@@ -30,6 +30,7 @@ jinja = {
 		"webshop.webshop.returns.returns.webshop_returns",
 		# fork (product options): a product's options, for the product page
 		"webshop.webshop.product_options.options.webshop_product_options",
+		"webshop.webshop.product_options.options.webshop_line_choices",
 		# fork (composites): a composite's slots (product page) and its lines as one row (cart, order, print)
 		"webshop.webshop.composites.composite.webshop_composite_slots",
 		"webshop.webshop.composites.composite.webshop_composite_group",

@@ -165,8 +165,12 @@ stores per site**.
   `item_add_to_cart.html`; Jinja `webshop_product_options`) shows them; `public/js/product_options.js` catches
   add-to-cart before upstream's handler, uploads files as private and posts `options.add_to_cart_with_options` (checks:
   a listed choice, a date, text ≤ 500, a File the logged-in customer uploaded as private, within the option's size and
-  types; the file is attached to the cart). One configuration per item in the cart (upstream's cart is one line per
-  item). Selling lines (Quotation, Sales Order, Sales Invoice Item) keep `webshop_options` (JSON with each choice's
+  types; the file is attached to the cart). The cart holds a line per configuration: the same choices again add to that
+  line's qty (`same_configuration`), other choices make a new line, which needs Selling Settings `allow_multiple_items`
+  (else `refuse_repeated_item` refuses it by name, as composites do). A line with options isn't upstream's
+  (`composites.fields.is_upstream_line`), so upstream's item-code `update_cart` leaves it alone; the cart shows it on
+  its own row (`includes/cart/options_row.html`, Jinja `webshop_line_choices`), whose qty and remove post
+  `options.update_option_line` (by line). Selling lines (Quotation, Sales Order, Sales Invoice Item) keep `webshop_options` (JSON with each choice's
   price), `webshop_options_rate` (per unit) and `webshop_options_base_rate` (price list rate before options):
   `before_validate` adds the options to the Price List Rate once (and lists them in the description), `validate` puts
   them back if a fixed-rate pricing rule replaced it; a cart line of an item with a required option needs it. A line

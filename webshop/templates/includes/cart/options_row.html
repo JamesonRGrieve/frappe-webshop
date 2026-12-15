@@ -1,0 +1,30 @@
+{# fork (product options, issue #9): a line with options as its own cart row; product_options.js changes or removes it by line #}
+<tr data-name="{{ d.name }}">
+	<td style="width: 60%;">
+		<div class="item-title mb-1 mr-3">
+			{{ _(d.get("web_item_name") or d.item_name) }}
+		</div>
+		<div class="item-subtitle mr-2">
+			{{ d.item_code }}
+		</div>
+		<div class="item-subtitle mr-2 webshop-line-options">
+			{% for choice in webshop_line_choices(d) %}
+			<div>{{ choice.label | e }}: {{ choice.display | e }}</div>
+			{% endfor %}
+		</div>
+	</td>
+	<td class="text-right" style="width: 25%;">
+		<div class="d-flex">
+			<input class="form-control text-center webshop-option-qty mt-1 mb-4" type="number" min="0" step="1"
+				value="{{ d.qty | int }}" data-line="{{ d.name }}" style="max-width: 70px;">
+			<button class="btn btn-link webshop-remove-option-line" type="button"
+				data-line="{{ d.name }}" aria-label="{{ _('Remove') }}">×</button>
+		</div>
+	</td>
+	{% if cart_settings.enable_checkout or cart_settings.show_price_in_quotation %}
+	<td class="text-right item-subtotal column-sm-view w-100">
+		<div>{{ d.get_formatted('amount') }}</div>
+		<span class="item-rate">{{ _('Rate:') }} {{ d.get_formatted('rate') }}</span>
+	</td>
+	{% endif %}
+</tr>

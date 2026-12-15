@@ -77,6 +77,14 @@ Frappe Webshop is an Open Source eCommerce Platform, developed primarily using P
 ## Usage
 Once setup has been completed, eCommerce features can be set up. This [guide](https://docs.erpnext.com/docs/user/manual/en/set_up_e_commerce) explains how to begin setup of the eCommerce features in conjunction with ERPNext. Many common features and customization options are explained, providing a solid framework for users to get started with building their eCommerce platforms. Note that for best results, users should have some Items setup using ERPNext before attempting to create a store. Creating items is a simple process that can be done through the Webshop interface by accessing > Home > Stock > Items and Pricing > Item.
 
+## Requirements of the Zephyrex fork
+
+- **Composite products and several configurations of one product** put the same item on more than one cart line.
+  ERPNext allows that only with Selling Settings "Allow Item to Be Added Multiple Times in a Transaction"
+  (`allow_multiple_items`). A store selling composites, or products with options in more than one configuration,
+  turns it on. The app never sets it (a site-wide selling policy); without it, such an add is refused with a message
+  naming the setting.
+
 ## Contributing
 To contribute to the development of the Frappe Webshop, please make a fork of this repository and make edits within the forked repository. Once satisfied that a contribution should be deployed, create a pull request from your forked repository to this repository. Changes that are accepted will be merged into the main development branch and thus be rolled out to users. To make changes using the bench command line interface, make a clone of this repo using the following command:
 ```sh
