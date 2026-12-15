@@ -519,14 +519,14 @@ if [ -n "$js_present" ]; then
 		measure tsc 300 $JS/node_modules/.bin/tsc -p /tmp/js/tsconfig.fork.json --pretty false
 		if [ "${#fork_js_added[@]}" -gt 0 ]; then
 			fork_tsconfig /tmp/js/tsconfig.added.json "${fork_js_added[@]}"
-			measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p /tmp/js/tsconfig.added.json --strict --json-output
+			measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p /tmp/js/tsconfig.added.json --strict --detail --json-output
 		else
 			echo '{"correctCount": 0, "totalCount": 0}' > "$QUALITY/type-coverage.out"; echo 0 > "$QUALITY/type-coverage.rc"
 		fi
 		measure biome 300 $JS/node_modules/.bin/biome lint --reporter=github --error-on-warnings "${fork_js[@]}"
 	else
 		measure tsc 300 $JS/node_modules/.bin/tsc -p "$ROOT/tools/js/tsconfig.json" --pretty false
-		measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p "$ROOT/tools/js/tsconfig.json" --strict --json-output
+		measure type-coverage 300 $JS/node_modules/.bin/type-coverage -p "$ROOT/tools/js/tsconfig.json" --strict --detail --json-output
 		measure biome 300 bash -c "git -c safe.directory='*' ls-files -z -- '*.js' ':(exclude,glob)**/vendor/**' |
 	{ mapfile -d '' files; $JS/node_modules/.bin/biome lint --reporter=github --error-on-warnings \"\${files[@]}\"; }"
 	fi
@@ -541,6 +541,12 @@ cd /
 for d in json.load(open(sys.argv[1])).get('generalDiagnostics', []):
     if d.get('severity') == 'error': print(f\"{d['file']}:{d['range']['start']['line'] + 1}: {d.get('rule', '')} {d['message'].splitlines()[0]}\")" \
 	"$QUALITY/basedpyright.out" 2>/dev/null | sed "s#^$ROOT/##" | sort || true
+# type-coverage --detail lists each untyped identifier (0-based line); print them as file:line:col: name.
+"$BENCH_DIR/env/bin/python" -c "import json,sys
+for v in json.load(open(sys.argv[1])).values():
+    for d in v if isinstance(v, list) else []:
+        if isinstance(d, dict) and 'file' in d: print(f\"{d['file']}:{d.get('line', -1) + 1}:{d.get('character', -1) + 1}: untyped {d.get('text', '')}\")" \
+	"$QUALITY/type-coverage.out" 2>/dev/null | sed "s#^$ROOT/##" | sort || true
 # No cap: an owner fixes findings only from this log (checkers never run on a desktop), so every line is printed.
 { cat "$QUALITY/vulture.out" "$QUALITY/tsc.out" "$QUALITY/biome.out" 2>/dev/null | sed "s#^$ROOT/##"; } || true
 fast_status=0
