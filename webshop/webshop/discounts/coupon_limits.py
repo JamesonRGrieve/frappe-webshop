@@ -43,7 +43,7 @@ class CouponLimitReachedError(frappe.ValidationError):
 	pass
 
 
-def enforce(doc: "SellingDocument") -> None:
+def enforce(doc: SellingDocument) -> None:
 	"""Throws unless ``doc`` (a Quotation, Sales Order, Sales Invoice or POS Invoice) may use its coupon code."""
 	if not doc.coupon_code or doc.get("is_return") or doc.get("is_consolidated"):
 		return
@@ -59,7 +59,7 @@ def enforce(doc: "SellingDocument") -> None:
 		check_limit(doc, customer, rule_limit or 0, ("Pricing Rule", rule), rule_codes)
 
 
-def document_customer(doc: "SellingDocument") -> str | None:
+def document_customer(doc: SellingDocument) -> str | None:
 	if doc.doctype == "Quotation":
 		customer = doc.get("party_name") if doc.get("quotation_to") == "Customer" else None
 	else:
@@ -67,7 +67,7 @@ def document_customer(doc: "SellingDocument") -> str | None:
 	return str(customer) if customer else None
 
 
-def document_emails(doc: "SellingDocument", customer: str | None) -> set[str]:
+def document_emails(doc: SellingDocument, customer: str | None) -> set[str]:
 	"""The addresses ``doc`` is for: its contact email and its customer's own, lower case."""
 	emails: list[object] = [doc.get("contact_email")]
 	if customer:
@@ -86,7 +86,7 @@ def email_matches(pattern: str, email: str) -> bool:
 	return re.fullmatch(regex, email) is not None
 
 
-def check_eligibility(coupon: "LimitedCouponCode", customer: str | None, emails: set[str]) -> None:
+def check_eligibility(coupon: LimitedCouponCode, customer: str | None, emails: set[str]) -> None:
 	customers = {row.customer for row in coupon.eligible_customers}
 	if customers and customer not in customers:
 		frappe.throw(
@@ -104,7 +104,7 @@ def check_eligibility(coupon: "LimitedCouponCode", customer: str | None, emails:
 
 
 def check_limit(
-	doc: "SellingDocument", customer: str | None, limit: int, holder: tuple[str, str], codes: list[str]
+	doc: SellingDocument, customer: str | None, limit: int, holder: tuple[str, str], codes: list[str]
 ) -> None:
 	"""Throws when ``customer`` has used ``codes`` (whose limit ``holder``, a (doctype, name), keeps) ``limit``
 	times already, not counting ``doc``. An invoice made from an order with one of ``codes`` is that order's use."""
@@ -133,7 +133,7 @@ def check_limit(
 
 
 def source_orders(
-	doc: "SellingDocument", codes: list[str] | None = None, counted: Counted | None = None
+	doc: SellingDocument, codes: list[str] | None = None, counted: Counted | None = None
 ) -> set[str]:
 	"""The submitted Sales Orders a Sales or POS Invoice ``doc`` was made from: with one of ``codes`` (None: any),
 	or those ``counted`` (a function of the order names) keeps."""
@@ -154,7 +154,7 @@ def orders_with(orders: Iterable[str], codes: list[str] | None) -> set[str]:
 
 
 def customer_uses(
-	customer: str | None, codes: list[str] | None, exclude: "SellingDocument | None" = None
+	customer: str | None, codes: list[str] | None, exclude: SellingDocument | None = None
 ) -> int:
 	"""How many times ``customer`` has used any of ``codes`` (None: how many orders they have placed): their
 	submitted Sales Orders with one, and their submitted Sales and POS Invoices (not returns, not consolidated) with
@@ -163,7 +163,7 @@ def customer_uses(
 	return counted_uses(customer, lambda _doctype: match, lambda orders: orders_with(orders, codes), exclude)
 
 
-def rule_uses(customer: str | None, rule: str, exclude: "SellingDocument | None" = None) -> int:
+def rule_uses(customer: str | None, rule: str, exclude: SellingDocument | None = None) -> int:
 	"""How many times ``customer`` has had the automatic Pricing Rule ``rule``: their submitted Sales Orders and
 	Sales and POS Invoices (not returns, not consolidated) it was applied to (ERPNext lists every rule it applies,
 	on lines or the whole document, in the document's ``pricing_rules``), less invoices made from such an order.
@@ -202,7 +202,7 @@ def orders_with_rule(orders: Iterable[str], rule: str) -> set[str]:
 
 
 def counted_uses(
-	customer: str | None, match: Match, counted: Counted, exclude: "SellingDocument | None"
+	customer: str | None, match: Match, counted: Counted, exclude: SellingDocument | None
 ) -> int:
 	"""``customer``'s (None: every customer's) submitted Sales Orders, and Sales and POS Invoices (not returns, not
 	consolidated) not made from an order ``counted`` keeps, among those ``match(doctype)`` filters to (None: none of
@@ -226,7 +226,7 @@ def counted_uses(
 	return len(found["Sales Order"]) + len(invoices)
 
 
-def is_excluded(exclude: "SellingDocument | None", doctype: str, name: str) -> bool:
+def is_excluded(exclude: SellingDocument | None, doctype: str, name: str) -> bool:
 	"""Whether ``name`` (of ``doctype``) is the saved document ``exclude``."""
 	return exclude is not None and not exclude.is_new() and (exclude.doctype, exclude.name) == (doctype, name)
 
@@ -246,7 +246,7 @@ def not_of_orders(doctype: str, invoices: list[str], counted: Counted) -> list[s
 	return [invoice for invoice in invoices if invoice not in of_orders]
 
 
-def validate_coupon_code(doc: "LimitedCouponCode") -> None:
+def validate_coupon_code(doc: LimitedCouponCode) -> None:
 	"""Coupon Code ``validate``: its eligible emails, one per line, lower case, each an address or pattern."""
 	patterns = email_patterns(doc.eligible_emails)
 	invalid = [pattern for pattern in patterns if "@" not in pattern or any(c.isspace() for c in pattern)]

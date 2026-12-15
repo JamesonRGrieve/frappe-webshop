@@ -13,6 +13,6 @@ if TYPE_CHECKING:
 
 
 def execute(doc: "Document", _method: str | None = None) -> None:
-	selling = cast("SellingDocument", doc)
+	selling: SellingDocument = cast("SellingDocument", doc)
 	rule_conditions.enforce(selling)
 	rule_limits.enforce(selling)

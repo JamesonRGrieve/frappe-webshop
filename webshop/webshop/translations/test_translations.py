@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 	from webshop.webshop.store import StoreSettings
 
 
-def settings_with(price_list: str) -> "StoreSettings":
+def settings_with(price_list: str) -> StoreSettings:
 	"""Unsaved Webshop Settings selling from ``price_list``."""
 	return cast("StoreSettings", frappe.get_doc({"doctype": "Webshop Settings", "price_list": price_list}))
 

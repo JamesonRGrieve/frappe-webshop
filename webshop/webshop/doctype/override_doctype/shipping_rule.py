@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 
 class WebshopShippingRule(ShippingRule):
-	def add_shipping_rule_to_tax_table(self, doc: "SellingDocument", shipping_amount: float) -> None:
-		charge = discounted_charge(cast("ChargingRule", self), doc, shipping_amount)
+	def add_shipping_rule_to_tax_table(self, doc: SellingDocument, shipping_amount: float) -> None:
+		rule: ChargingRule = cast("ChargingRule", self)
+		charge = discounted_charge(rule, doc, shipping_amount)
 		super().add_shipping_rule_to_tax_table(doc, charge)

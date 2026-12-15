@@ -103,7 +103,7 @@ def webshop_product_options(item_code: str) -> list[ShownOption]:
 	return [shown(option) for option in offered_options(item_code)]
 
 
-def shown(option: "WebshopProductOption") -> ShownOption:
+def shown(option: WebshopProductOption) -> ShownOption:
 	return ShownOption(
 		name=str(option.name),
 		label=option.label or option.option_name,
@@ -117,7 +117,7 @@ def shown(option: "WebshopProductOption") -> ShownOption:
 	)
 
 
-def allowed_types(option: "WebshopProductOption") -> list[str]:
+def allowed_types(option: WebshopProductOption) -> list[str]:
 	return [ext.strip().lower().lstrip(".") for ext in cstr(option.allowed_file_types).split() if ext.strip()]
 
 
@@ -150,7 +150,7 @@ def choose(item_code: str, chosen: Mapping[str, object]) -> list[Choice]:
 	return choices
 
 
-def check_value(option: "WebshopProductOption", value: str, label: str) -> float:
+def check_value(option: WebshopProductOption, value: str, label: str) -> float:
 	"""Refuses ``value`` when it isn't one of ``option``'s; its price modifier."""
 	if option.option_type == "Select":
 		match = next((row for row in option.values if row.value == value), None)
@@ -169,7 +169,7 @@ def check_value(option: "WebshopProductOption", value: str, label: str) -> float
 	return flt(option.price_modifier)
 
 
-def check_file(option: "WebshopProductOption", file_url: str, label: str) -> None:
+def check_file(option: WebshopProductOption, file_url: str, label: str) -> None:
 	"""``file_url`` is a private file the logged-in customer uploaded, within ``option``'s size and types."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Log in to upload a file."), frappe.PermissionError)
@@ -220,7 +220,7 @@ def line_choices(row: "OptionLine") -> list[Choice]:
 	return cast("list[Choice]", choices) if isinstance(choices, list) else []
 
 
-def price_lines(doc: "OptionsDocument") -> bool:
+def price_lines(doc: OptionsDocument) -> bool:
 	"""Adds each line's options to its Price List Rate (once: the rate before them is kept) and lists them in its
 	description. Whether a rate changed."""
 	changed = False

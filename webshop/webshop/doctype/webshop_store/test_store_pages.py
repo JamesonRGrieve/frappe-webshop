@@ -142,7 +142,7 @@ class TestStorePages(FrappeTestCase):
 			group.get_context(context)
 		self.assertEqual(context.no_cache, 1)
 
-	def web_item(self) -> "WebsiteItem":
+	def web_item(self) -> WebsiteItem:
 		return cast("WebsiteItem", frappe.get_doc("Website Item", website_item_of(ITEM)))
 
 	def test_product_page_is_not_cached_across_stores(self):

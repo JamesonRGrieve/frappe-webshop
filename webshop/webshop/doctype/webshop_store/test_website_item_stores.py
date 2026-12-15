@@ -80,7 +80,9 @@ class TestWebsiteItemStores(FrappeTestCase):
 					"price_list_rate": 10,
 				}
 			).insert()
-		self.web_item = cast("WebsiteItem", frappe.get_doc("Website Item", website_item_of(ITEM)))
+		self.web_item: WebsiteItem = cast(
+			"WebsiteItem", frappe.get_doc("Website Item", website_item_of(ITEM))
+		)
 		self.web_item.update(
 			{"published": 1, "webshop_store": HUB, "additional_stores": [{"webshop_store": OUTLET}]}
 		)

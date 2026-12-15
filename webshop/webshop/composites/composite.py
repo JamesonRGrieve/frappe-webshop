@@ -179,7 +179,7 @@ def update_composite(composite_id: str, qty: float) -> dict[str, str | None]:
 	"""The cart's composite ``composite_id`` made ``qty`` products: each line its quantity per product times that;
 	0 removes the composite."""
 	quotation = cast("Quotation", cart._get_cart_quotation())
-	selling = cast("CompositeDocument", quotation)
+	selling: CompositeDocument = cast("CompositeDocument", quotation)
 	lines = [row for row in selling.items if row.webshop_composite_id == composite_id]
 	if not lines:
 		frappe.throw(_("That product is no longer in the cart."))

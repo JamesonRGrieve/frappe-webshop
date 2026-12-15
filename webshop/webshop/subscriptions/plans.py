@@ -63,7 +63,7 @@ class ShownPlan:
 	price: str
 
 
-def offered_plans(item_code: str) -> list["WebshopSellingPlan"]:
+def offered_plans(item_code: str) -> list[WebshopSellingPlan]:
 	"""The enabled Webshop Selling Plans ``item_code``'s Website Item lists for that very item, in its order."""
 	web_item = website_item_of(item_code)
 	if not web_item:
@@ -133,7 +133,7 @@ def webshop_selling_plans(item_code: str) -> list[ShownPlan]:
 	]
 
 
-def check_line(doc: "PlanDocument", row: "PlanLine") -> None:
+def check_line(doc: PlanDocument, row: "PlanLine") -> None:
 	"""A plan line's plan fits it: the plan's item, the document's currency, no options and no composite."""
 	selling_plan = row.webshop_selling_plan
 	plan = subscription_plan(selling_plan or "")
@@ -151,13 +151,13 @@ def check_line(doc: "PlanDocument", row: "PlanLine") -> None:
 		frappe.throw(message.format(label))
 
 
-def document_date(doc: "PlanDocument") -> datetime.date | None:
+def document_date(doc: PlanDocument) -> datetime.date | None:
 	"""``doc``'s date: a Quotation's or Sales Order's transaction date, a Sales Invoice's posting date."""
 	dated = doc.get("transaction_date") or doc.get("posting_date")
 	return getdate(cast("str | datetime.date", dated)) if dated else None
 
 
-def price_lines(doc: "PlanDocument") -> bool:
+def price_lines(doc: PlanDocument) -> bool:
 	"""Each plan line priced at its plan's rate for one period (its Price List Rate; the rate recalculated). Whether
 	a rate changed."""
 	changed = False
@@ -242,7 +242,7 @@ def cancel_subscriptions(doc: "Document", _method: str | None = None) -> None:
 	"""Sales Order ``on_cancel``: the subscriptions it started are cancelled."""
 	filters = {SUBSCRIPTION_ORDER: doc.name, "status": ["!=", "Cancelled"]}
 	for name in frappe.get_all("Subscription", filters=filters, pluck="name"):
-		subscription = cast("Subscription", frappe.get_doc("Subscription", name))
+		subscription: Subscription = cast("Subscription", frappe.get_doc("Subscription", name))
 		subscription.flags.ignore_permissions = True
 		subscription.cancel_subscription()
 

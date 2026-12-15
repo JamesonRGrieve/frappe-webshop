@@ -38,7 +38,7 @@ STORE_RESOLVERS = (
 )
 
 
-def make_coupon(code: str, store: str | None = None, name: str | None = None) -> "LimitedCouponCode":
+def make_coupon(code: str, store: str | None = None, name: str | None = None) -> LimitedCouponCode:
 	coupon = frappe.get_doc(
 		{
 			"doctype": "Coupon Code",

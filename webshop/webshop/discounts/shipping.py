@@ -68,7 +68,7 @@ CHARGE_FOR_LINES_HOOK = "shipping_rule_charge_for_lines"
 HOOKED_BASES = ("Table Rate", "Carrier Rate")
 
 
-def discounted_charge(shipping_rule: "ChargingRule", doc: "SellingDocument", charge: float) -> float:
+def discounted_charge(shipping_rule: "ChargingRule", doc: SellingDocument, charge: float) -> float:
 	"""``charge`` (``shipping_rule``'s, in ``doc``'s currency) less the largest shipping discount that applies."""
 	if shipping_rule.shipping_rule_type != "Selling" or flt(charge) <= 0:
 		return charge
@@ -79,7 +79,7 @@ def discounted_charge(shipping_rule: "ChargingRule", doc: "SellingDocument", cha
 	return flt(charge - best, frappe.get_precision("Sales Taxes and Charges", "tax_amount"))
 
 
-def applicable_rules(doc: "SellingDocument") -> list["LimitedPricingRule"]:
+def applicable_rules(doc: SellingDocument) -> list["LimitedPricingRule"]:
 	"""The enabled Pricing Rules with a shipping discount ERPNext's pricing applies to ``doc``."""
 	if not frappe.db.exists("Pricing Rule", {"shipping_discount": ["is", "set"], "disable": 0}):
 		return []
@@ -96,7 +96,7 @@ def applicable_rules(doc: "SellingDocument") -> list["LimitedPricingRule"]:
 
 
 def discount_off(
-	rule: "LimitedPricingRule", shipping_rule: "ChargingRule", doc: "SellingDocument", charge: float
+	rule: LimitedPricingRule, shipping_rule: "ChargingRule", doc: SellingDocument, charge: float
 ) -> float:
 	"""What ``rule`` takes off ``shipping_rule``'s ``charge`` on ``doc``: nothing outside its limits."""
 	limited_to = {row.shipping_rule for row in rule.shipping_discount_rules}
@@ -124,7 +124,7 @@ def discount_off(
 	return max(0.0, min(off, share))
 
 
-def ships_to(zones: "Iterable[WebshopShippingDiscountZone]", doc: "SellingDocument") -> bool:
+def ships_to(zones: "Iterable[WebshopShippingDiscountZone]", doc: SellingDocument) -> bool:
 	"""Whether ``doc``'s shipping address is in one of ``zones``. No shipping address: in none."""
 	address = doc.get_shipping_address()
 	if not address:
@@ -156,7 +156,7 @@ class ShippingItems:
 		return variant_of in self.items or group in self.groups
 
 
-def charge_without(shipping_rule: "ChargingRule", doc: "SellingDocument", items: ShippingItems) -> float:
+def charge_without(shipping_rule: "ChargingRule", doc: SellingDocument, items: ShippingItems) -> float:
 	"""What ``shipping_rule`` charges ``doc`` for its lines not of ``items``, alone (nothing when none are left),
 	in the document's currency, as ``ShippingRule.apply`` charges it."""
 	others = [line for line in doc.items if not items.includes(line.item_code)]
@@ -180,7 +180,7 @@ def charge_without(shipping_rule: "ChargingRule", doc: "SellingDocument", items:
 	return flt(amount)
 
 
-def validate_pricing_rule(doc: "LimitedPricingRule") -> None:
+def validate_pricing_rule(doc: LimitedPricingRule) -> None:
 	"""Pricing Rule ``validate``: a shipping discount's value fits its kind."""
 	kind = doc.shipping_discount
 	if not kind:
@@ -195,7 +195,7 @@ def validate_pricing_rule(doc: "LimitedPricingRule") -> None:
 
 
 def charge_for_lines(
-	shipping_rule: "ChargingRule", doc: "SellingDocument", lines: list["SellingLine"]
+	shipping_rule: "ChargingRule", doc: SellingDocument, lines: list["SellingLine"]
 ) -> float:
 	"""What ``shipping_rule`` (a Table Rate or Carrier Rate rule) charges for ``lines`` alone,
 	through the app's ``shipping_rule_charge_for_lines`` hook. Without the hook the item-limited

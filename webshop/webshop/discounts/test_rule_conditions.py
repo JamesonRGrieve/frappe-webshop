@@ -41,7 +41,7 @@ TODAY = WEEKDAYS[getdate().weekday()]
 OTHER_DAY = WEEKDAYS[(getdate().weekday() + 1) % 7]
 
 
-def transaction_rule(**fields: object) -> "LimitedPricingRule":
+def transaction_rule(**fields: object) -> LimitedPricingRule:
 	"""An automatic 10% off the whole document."""
 	return make_rule(apply_on="Transaction", items=[], title="_Test Rule Conditions Transaction", **fields)
 
@@ -195,7 +195,9 @@ class TestRuleConditions(FrappeTestCase):
 		self.assertEqual(order().net_total, 900)
 
 	def test_skips_a_return_a_deleted_rule_and_an_item_rows_transaction_rule(self):
-		credit = cast("SellingDocument", frappe.get_doc({"doctype": "Sales Invoice", "is_return": 1}))
+		credit: SellingDocument = cast(
+			"SellingDocument", frappe.get_doc({"doctype": "Sales Invoice", "is_return": 1})
+		)
 		self.assertIsNone(rule_conditions.enforce(credit))
 		transaction = transaction_rule()
 		scheduled = make_rule(discount_schedule=[{"weekday": OTHER_DAY}])

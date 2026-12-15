@@ -62,7 +62,7 @@ OWN_GROUP, OTHER_GROUP = "_Test Customer Group", "_Test Customer Group 1"
 type Line = dict[str, str | float]
 
 
-def make_rule(**fields: object) -> "LimitedPricingRule":
+def make_rule(**fields: object) -> LimitedPricingRule:
 	"""An automatic 10% off _Test Item and _Test Item 2 for _Test Company, with ``fields``."""
 	rule = frappe.get_doc(
 		{
@@ -82,12 +82,12 @@ def make_rule(**fields: object) -> "LimitedPricingRule":
 	return cast("LimitedPricingRule", rule.insert())
 
 
-def unsaved_rule(**fields: object) -> "LimitedPricingRule":
+def unsaved_rule(**fields: object) -> LimitedPricingRule:
 	"""A Pricing Rule with ``fields``, never saved: what the pure helpers read."""
 	return cast("LimitedPricingRule", frappe.get_doc({"doctype": "Pricing Rule", **fields}))
 
 
-def unsaved_order(*lines: Line, **fields: object) -> "SellingDocument":
+def unsaved_order(*lines: Line, **fields: object) -> SellingDocument:
 	"""A Sales Order with ``lines`` and ``fields``, never saved."""
 	order = frappe.get_doc({"doctype": "Sales Order", "items": list(lines), **fields})
 	return cast("SellingDocument", order)
@@ -124,7 +124,7 @@ def unit_discounts(doc: "SalesOrder") -> list[float]:
 	return [row.discount_amount for row in doc.items]
 
 
-def as_document(doc: "SellingDocument") -> "Document":
+def as_document(doc: SellingDocument) -> "Document":
 	return cast("Document", doc)
 
 
@@ -291,7 +291,7 @@ def lead_quotation(lead_name: str) -> "Quotation":
 	return cast("Quotation", quotation.insert())
 
 
-def make_scheme(**fields: object) -> "LimitedPromotionalScheme":
+def make_scheme(**fields: object) -> LimitedPromotionalScheme:
 	"""An automatic Promotional Scheme for _Test Company: 10% off 1 to 9 units of _Test Item, 20% off 10 or more."""
 	scheme = frappe.get_doc(
 		{
@@ -312,7 +312,7 @@ def make_scheme(**fields: object) -> "LimitedPromotionalScheme":
 	return cast("LimitedPromotionalScheme", scheme.insert())
 
 
-def scheme_rules(scheme: "LimitedPromotionalScheme") -> list["LimitedPricingRule"]:
+def scheme_rules(scheme: LimitedPromotionalScheme) -> list["LimitedPricingRule"]:
 	names = frappe.get_all("Pricing Rule", filters={"promotional_scheme": scheme.name}, pluck="name")
 	return [cast("LimitedPricingRule", frappe.get_doc("Pricing Rule", name)) for name in names]
 

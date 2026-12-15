@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 def execute(doc: "Document", _method: str | None = None) -> None:
-	rule = cast("LimitedPricingRule", doc)
+	rule: LimitedPricingRule = cast("LimitedPricingRule", doc)
 	rule_limits.copy_scheme_limits(rule)
 	shipping.validate_pricing_rule(rule)
 	rule_limits.validate_pricing_rule(rule)

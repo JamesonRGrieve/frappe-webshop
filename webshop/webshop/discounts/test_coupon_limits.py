@@ -36,7 +36,7 @@ test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Curren
 ALICE, BOB = "_Test Coupon Alice", "_Test Coupon Bob"
 
 
-def make_rule(**fields: object) -> "LimitedPricingRule":
+def make_rule(**fields: object) -> LimitedPricingRule:
 	rule = frappe.get_doc(
 		{
 			"doctype": "Pricing Rule",
@@ -55,7 +55,7 @@ def make_rule(**fields: object) -> "LimitedPricingRule":
 	return cast("LimitedPricingRule", rule.insert())
 
 
-def make_code(code: str, rule: "LimitedPricingRule", **fields: object) -> "LimitedCouponCode":
+def make_code(code: str, rule: LimitedPricingRule, **fields: object) -> LimitedCouponCode:
 	coupon = frappe.get_doc(
 		{
 			"doctype": "Coupon Code",
@@ -336,7 +336,7 @@ class TestCouponLimits(FrappeTestCase):
 
 
 class TestCartCouponLimits(StoreCartTestCase):
-	def store_code(self, **fields: object) -> "LimitedCouponCode":
+	def store_code(self, **fields: object) -> LimitedCouponCode:
 		code = make_coupon("_TCARTLIMIT", STORE_A)
 		code.update(fields)
 		code.save()

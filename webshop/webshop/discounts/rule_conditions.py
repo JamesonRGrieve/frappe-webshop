@@ -52,7 +52,7 @@ if TYPE_CHECKING:
 type Applied = tuple["LimitedPricingRule", list["SellingLine"] | None]
 
 
-def has_conditions(rule: "LimitedPricingRule") -> bool:
+def has_conditions(rule: LimitedPricingRule) -> bool:
 	return bool(
 		rule.shared_use_limit
 		or rule.exclusive_discount
@@ -64,7 +64,7 @@ def has_conditions(rule: "LimitedPricingRule") -> bool:
 	)
 
 
-def enforce(doc: "SellingDocument") -> None:
+def enforce(doc: SellingDocument) -> None:
 	"""Takes off ``doc`` (or refuses the code of) the rules whose conditions it doesn't meet, and their discount off
 	excluded lines."""
 	if doc.get("is_return") or doc.get("ignore_pricing_rule"):
@@ -96,7 +96,7 @@ def enforce(doc: "SellingDocument") -> None:
 			doc.validate_all_documents_schedule()
 
 
-def applied_rules(doc: "SellingDocument") -> list[Applied]:
+def applied_rules(doc: SellingDocument) -> list[Applied]:
 	"""The rules ERPNext applied to ``doc``: (rule, its lines) for a rule on items, (rule, None) for a transaction
 	rule that gave the document its discount."""
 	found: list[Applied] = []
@@ -113,7 +113,7 @@ def applied_rules(doc: "SellingDocument") -> list[Applied]:
 	return found
 
 
-def unmet(rule: "LimitedPricingRule", doc: "SellingDocument") -> tuple[str, type[Exception]] | None:
+def unmet(rule: LimitedPricingRule, doc: SellingDocument) -> tuple[str, type[Exception]] | None:
 	"""The first condition of ``rule`` that ``doc`` doesn't meet, as (reason, error class), or None."""
 	if not in_schedule(rule, doc):
 		return _("it isn't valid at this time"), CouponNotEligibleError
@@ -129,7 +129,7 @@ def unmet(rule: "LimitedPricingRule", doc: "SellingDocument") -> tuple[str, type
 	return None
 
 
-def in_schedule(rule: "LimitedPricingRule", doc: "SellingDocument") -> bool:
+def in_schedule(rule: LimitedPricingRule, doc: SellingDocument) -> bool:
 	"""Whether ``doc``'s date (and, dated today, the current time) is in one of ``rule``'s windows; no windows:
 	always."""
 	windows = rule.discount_schedule
@@ -155,7 +155,7 @@ def in_window(window: "WebshopDiscountSchedule", date: datetime.date, at: dateti
 	return start <= at < end if start <= end else (at >= start or at < end)
 
 
-def shared_uses(rule: "LimitedPricingRule", doc: "SellingDocument") -> int:
+def shared_uses(rule: LimitedPricingRule, doc: SellingDocument) -> int:
 	"""How many times every customer together has had ``rule``, not counting ``doc``; an invoice made from an order
 	that had it is that order's use. On submit the rule is locked first, so two documents can't both take its last
 	use."""
@@ -190,7 +190,7 @@ def not_combined(kept: list[Applied]) -> list[Applied]:
 
 
 def refuse_code(
-	rule: "LimitedPricingRule", doc: "SellingDocument", reason: str, error: type[Exception]
+	rule: LimitedPricingRule, doc: SellingDocument, reason: str, error: type[Exception]
 ) -> None:
 	"""A coupon code's rule ``doc`` doesn't meet the conditions of refuses the code."""
 	if rule.coupon_code_based:
@@ -201,7 +201,7 @@ def refuse_code(
 		)
 
 
-def take_off(rule: "LimitedPricingRule", rows: list["SellingLine"] | None, doc: "SellingDocument") -> None:
+def take_off(rule: LimitedPricingRule, rows: list["SellingLine"] | None, doc: SellingDocument) -> None:
 	"""Takes ``rule`` off ``doc``: off its lines (``rows``), or its transaction discount (``rows`` None)."""
 	if rows is None:
 		doc.additional_discount_percentage = 0
@@ -211,7 +211,7 @@ def take_off(rule: "LimitedPricingRule", rows: list["SellingLine"] | None, doc: 
 	forget(rule, doc)
 
 
-def exclude(rule: "LimitedPricingRule", rows: list["SellingLine"] | None, doc: "SellingDocument") -> bool:
+def exclude(rule: LimitedPricingRule, rows: list["SellingLine"] | None, doc: SellingDocument) -> bool:
 	"""Takes ``rule``'s discount off its excluded lines: a rule on items, off those lines; a transaction rule, its
 	discount is then of the other lines only (its percentage of them, or its amount at most their amount), under its
 	discount limits. Whether anything changed."""

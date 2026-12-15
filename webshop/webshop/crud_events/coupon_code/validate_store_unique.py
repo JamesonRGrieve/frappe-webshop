@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 def execute(doc: "Document", _method: str | None = None) -> None:
-	coupon = cast("LimitedCouponCode", doc)
+	coupon: LimitedCouponCode = cast("LimitedCouponCode", doc)
 	if not coupon.coupon_code:
 		return
 

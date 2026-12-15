@@ -12,4 +12,5 @@ if TYPE_CHECKING:
 
 
 def execute(doc: "Document", _method: str | None = None) -> None:
-	enforce(cast("SellingDocument", doc))
+	selling: SellingDocument = cast("SellingDocument", doc)
+	enforce(selling)

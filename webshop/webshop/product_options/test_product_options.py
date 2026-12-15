@@ -40,12 +40,12 @@ def make_option(name: str, option_type: str, **fields: object) -> "Document":
 	return frappe.get_doc(doc).insert()
 
 
-def private_file(name: str = "art.pdf", content: bytes = b"%PDF-1.4") -> "File":
+def private_file(name: str = "art.pdf", content: bytes = b"%PDF-1.4") -> File:
 	doc = {"doctype": "File", "file_name": name, "content": content, "is_private": 1}
 	return cast("File", frappe.get_doc(doc).insert())
 
 
-def file_url(file: "File") -> str:
+def file_url(file: File) -> str:
 	return str(file.file_url)
 
 
@@ -182,7 +182,7 @@ class TestProductOptions(FrappeTestCase):
 		quotation = quotation_with([FLAT])
 		row = quotation.items[0]
 		row.price_list_rate = 50
-		priced = cast("OptionsDocument", quotation)
+		priced: OptionsDocument = cast("OptionsDocument", quotation)
 		self.assertTrue(options.price_lines(priced))
 		self.assertEqual((row.price_list_rate, row.get(BASE_RATE)), (60, 50))
 		self.assertFalse(options.price_lines(priced))

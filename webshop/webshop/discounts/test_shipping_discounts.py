@@ -98,7 +98,7 @@ def make_shipping_rule(
 	).insert()
 
 
-def make_rule(shipping_discount: str, value: float = 0, **fields: object) -> "LimitedPricingRule":
+def make_rule(shipping_discount: str, value: float = 0, **fields: object) -> LimitedPricingRule:
 	rule = frappe.get_doc(
 		{
 			"doctype": "Pricing Rule",
@@ -342,7 +342,7 @@ class TestShippingDiscountEdges(FrappeTestCase):
 		doc = unsaved_order({"item_code": "A"}, {"item_code": "B"}, currency="INR", company_currency="INR")
 		calls: list[list[SellingLine]] = []
 
-		def charge_for_lines(_rule: object, _doc: "SellingDocument", priced: "list[SellingLine]") -> float:
+		def charge_for_lines(_rule: object, _doc: SellingDocument, priced: "list[SellingLine]") -> float:
 			calls.append(priced)
 			return 12.5
 

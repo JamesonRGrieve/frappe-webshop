@@ -45,7 +45,7 @@ function first_message(data) {
 	if (typeof raw === "string") {
 		/** @type {unknown} */
 		const messages = JSON.parse(raw);
-		if (is_list(messages) &&typeof messages[0] === "string") {
+		if (is_list(messages) && typeof messages[0] === "string") {
 			/** @type {unknown} */
 			const first = JSON.parse(messages[0]);
 			if (first && typeof first === "object" && "message" in first && typeof first.message === "string") {

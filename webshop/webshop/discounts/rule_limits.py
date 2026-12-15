@@ -73,7 +73,7 @@ PRICE = "Price"
 ROUNDING_TOLERANCE = 1e-9
 
 
-def has_eligibility(rule: "LimitedPricingRule") -> bool:
+def has_eligibility(rule: LimitedPricingRule) -> bool:
 	return bool(
 		rule.eligible_customers
 		or rule.eligible_customer_groups
@@ -84,13 +84,13 @@ def has_eligibility(rule: "LimitedPricingRule") -> bool:
 	)
 
 
-def automatic_limit(rule: "LimitedPricingRule") -> int:
+def automatic_limit(rule: LimitedPricingRule) -> int:
 	"""An automatic rule's ``maximum_use_per_customer`` (issue #2); a coupon rule's counts its codes' uses instead
 	(``coupon_limits``)."""
 	return 0 if rule.coupon_code_based else cint(rule.maximum_use_per_customer)
 
 
-def has_allotment(rule: "LimitedPricingRule") -> bool:
+def has_allotment(rule: LimitedPricingRule) -> bool:
 	return bool(
 		flt(rule.maximum_discount_amount)
 		or rule.spread_discount_amount
@@ -99,7 +99,7 @@ def has_allotment(rule: "LimitedPricingRule") -> bool:
 	)
 
 
-def enforce(doc: "SellingDocument") -> None:
+def enforce(doc: SellingDocument) -> None:
 	"""Applies the eligibility and limits of the rules ERPNext applied to ``doc``."""
 	if doc.get("is_return") or doc.get("ignore_pricing_rule"):
 		return
@@ -146,7 +146,7 @@ def enforce(doc: "SellingDocument") -> None:
 # -- eligibility -------------------------------------------------------------------------------------------
 
 
-def is_eligible(rule: "LimitedPricingRule", doc: "SellingDocument", customer: str | None) -> bool:
+def is_eligible(rule: LimitedPricingRule, doc: SellingDocument, customer: str | None) -> bool:
 	"""Whether ``customer`` (``doc``'s) may have ``rule``."""
 	if not has_eligibility(rule):
 		return True
@@ -179,7 +179,7 @@ def customer_lineage(customer: str) -> set[str]:
 	return {group, *ancestors}
 
 
-def orders_before(customer: str, doc: "SellingDocument") -> int:
+def orders_before(customer: str, doc: SellingDocument) -> int:
 	"""How many orders ``customer`` placed before ``doc``: not ``doc`` itself, nor the order an invoice was made
 	from. On submit the Customer is locked first, so two first orders can't both be a new customer's."""
 	if getattr(doc, "_action", None) == "submit":
@@ -187,7 +187,7 @@ def orders_before(customer: str, doc: "SellingDocument") -> int:
 	return customer_uses(customer, None, exclude=doc) - len(source_orders(doc))
 
 
-def uses_before(customer: str, rule: "LimitedPricingRule", doc: "SellingDocument") -> int:
+def uses_before(customer: str, rule: LimitedPricingRule, doc: SellingDocument) -> int:
 	"""How many times ``customer`` had the automatic ``rule`` before ``doc``: an invoice made from an order that had
 	it is that order's use, so none before. On submit the rule is locked first, so two documents can't both take a
 	customer's last use."""
@@ -202,7 +202,7 @@ def uses_before(customer: str, rule: "LimitedPricingRule", doc: "SellingDocument
 	return rule_uses(customer, name, exclude=doc)
 
 
-def refuse_code(rule: "LimitedPricingRule", doc: "SellingDocument") -> None:
+def refuse_code(rule: LimitedPricingRule, doc: SellingDocument) -> None:
 	"""A coupon code's rule the customer isn't eligible for refuses the code."""
 	if rule.coupon_code_based:
 		frappe.throw(
@@ -212,12 +212,12 @@ def refuse_code(rule: "LimitedPricingRule", doc: "SellingDocument") -> None:
 		)
 
 
-def gave_free(row: "SellingLine", rule: "LimitedPricingRule") -> bool:
+def gave_free(row: "SellingLine", rule: LimitedPricingRule) -> bool:
 	"""Whether ``row`` is a free item ``rule`` gave."""
 	return bool(row.is_free_item) and rule.name in applied_rule_names(row.pricing_rules)
 
 
-def remove(rule: "LimitedPricingRule", rows: list["SellingLine"], doc: "SellingDocument") -> None:
+def remove(rule: LimitedPricingRule, rows: list["SellingLine"], doc: SellingDocument) -> None:
 	"""Takes ``rule`` off ``doc``: the free items it gave, and its discount off its lines (the others reapplied)."""
 	for row in list(doc.items):
 		if gave_free(row, rule):
@@ -243,13 +243,13 @@ def remove(rule: "LimitedPricingRule", rows: list["SellingLine"], doc: "SellingD
 		row.pricing_rules = frappe.as_json(remaining) if remaining else ""
 
 
-def forget(rule: "LimitedPricingRule", doc: "SellingDocument") -> None:
+def forget(rule: LimitedPricingRule, doc: SellingDocument) -> None:
 	"""Drops ``rule`` from ``doc``'s ``pricing_rules`` (ERPNext's record of the rules it applied), so a document it
 	was taken off is no use of it (``coupon_limits.rule_uses``)."""
 	doc.set("pricing_rules", [detail for detail in doc.pricing_rules if detail.pricing_rule != rule.name])
 
 
-def gave(rule: "LimitedPricingRule", doc: "SellingDocument") -> bool:
+def gave(rule: LimitedPricingRule, doc: SellingDocument) -> bool:
 	"""Whether ``doc``'s transaction discount is the one ``rule`` sets."""
 	if rule.rate_or_discount == "Discount Percentage":
 		return bool(flt(rule.discount_percentage)) and flt(doc.additional_discount_percentage) == flt(
@@ -267,7 +267,7 @@ def gave(rule: "LimitedPricingRule", doc: "SellingDocument") -> bool:
 # -- how much ----------------------------------------------------------------------------------------------
 
 
-def allot(rule: "LimitedPricingRule", rows: list["SellingLine"]) -> bool:
+def allot(rule: LimitedPricingRule, rows: list["SellingLine"]) -> bool:
 	"""Writes what ``rule`` gives each of its lines under its limits; whether any line changed."""
 	lines = [row for row in rows if not row.is_free_item and flt(row.qty) > 0]
 	if not lines:
@@ -314,7 +314,7 @@ def ordered_units(lines: list["SellingLine"], prices: list[float], order: str) -
 
 
 def discounted_units(
-	rule: "LimitedPricingRule", lines: list["SellingLine"], prices: list[float]
+	rule: LimitedPricingRule, lines: list["SellingLine"], prices: list[float]
 ) -> list[float]:
 	"""How many units of each line get the discount: every one, or the rule's maximum quantity."""
 	most = flt(rule.maximum_discounted_qty)
@@ -337,7 +337,7 @@ def spread(amount: float, bases: list[float]) -> list[float]:
 	return [off * base / total for base in bases]
 
 
-def fixed_sets(rule: "LimitedPricingRule", lines: list["SellingLine"], prices: list[float]) -> list[float]:
+def fixed_sets(rule: LimitedPricingRule, lines: list["SellingLine"], prices: list[float]) -> list[float]:
 	"""What fixed-price sets take off each line: the set units' price less the sets' price, spread over them."""
 	size = int(flt(rule.fixed_price_set_qty))
 	units = ordered_units(lines, prices, rule.fixed_price_set_order)
@@ -351,7 +351,7 @@ def fixed_sets(rule: "LimitedPricingRule", lines: list["SellingLine"], prices: l
 	return spread(off, taken)
 
 
-def cap_transaction_discount(rule: "LimitedPricingRule", doc: "SellingDocument") -> bool:
+def cap_transaction_discount(rule: LimitedPricingRule, doc: SellingDocument) -> bool:
 	"""Limits the transaction discount ``rule`` gave ``doc``: to its percentage of at most ``maximum_discounted_qty``
 	units (issue #6, Magento's discount quantity on a cart-wide rule: the cheapest or dearest first, or so many of
 	each line, at their rate), then to ``maximum_discount_amount``. Whether it changed."""
@@ -373,7 +373,7 @@ def cap_transaction_discount(rule: "LimitedPricingRule", doc: "SellingDocument")
 	return True
 
 
-def cap_free_items(rule: "LimitedPricingRule", doc: "SellingDocument") -> bool:
+def cap_free_items(rule: LimitedPricingRule, doc: SellingDocument) -> bool:
 	"""A product (buy X, get Y) ``rule`` gives at most ``maximum_discounted_qty`` free units (issue #6): its free
 	lines are cut, in order, to that many together. Whether any changed."""
 	left = flt(rule.maximum_discounted_qty)
@@ -404,13 +404,15 @@ def capped(given: list[float], cap: float) -> list[float]:
 # -- the rule itself -------------------------------------------------------------------------------------------
 
 
-def copy_scheme_limits(doc: "LimitedPricingRule") -> None:
+def copy_scheme_limits(doc: LimitedPricingRule) -> None:
 	"""Pricing Rule ``validate``: a rule a Promotional Scheme made takes the scheme's eligibility and per-customer
 	limit (issue #5). ERPNext copies only its own fields onto a scheme's rules, saving each on every save of the
 	scheme, so this runs then too."""
 	if not doc.promotional_scheme:
 		return
-	scheme = cast("LimitedPromotionalScheme", frappe.get_doc("Promotional Scheme", doc.promotional_scheme))
+	scheme: LimitedPromotionalScheme = cast(
+		"LimitedPromotionalScheme", frappe.get_doc("Promotional Scheme", doc.promotional_scheme)
+	)
 	for field in SCHEME_FIELDS:
 		doc.set(field, scheme.get(field))
 	for table, link in SCHEME_TABLES.items():
@@ -418,7 +420,7 @@ def copy_scheme_limits(doc: "LimitedPricingRule") -> None:
 		doc.set(table, [{link: row.get(link)} for row in rows])
 
 
-def validate_pricing_rule(doc: "LimitedPricingRule") -> None:
+def validate_pricing_rule(doc: LimitedPricingRule) -> None:
 	"""Pricing Rule ``validate``: the eligibility and limits fit the rule."""
 	if doc.discounted_qty_order and not flt(doc.maximum_discounted_qty):
 		doc.discounted_qty_order = ""

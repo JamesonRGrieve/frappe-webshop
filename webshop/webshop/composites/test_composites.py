@@ -165,7 +165,7 @@ class TestComposites(FrappeTestCase):
 	def test_the_grouped_rows(self):
 		composite_id = self.add(qty=2)
 		self.cart.reload()
-		doc = cast("CompositeDocument", self.cart)
+		doc: CompositeDocument = cast("CompositeDocument", self.cart)
 		lines = [cast("CompositeLine", row) for row in self.cart.items]
 		first, second = [row for row in lines if row.webshop_composite_id == composite_id]
 		group = composite.webshop_composite_group(doc, first)

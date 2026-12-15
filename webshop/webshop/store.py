@@ -161,7 +161,9 @@ def sells_in_store(web_item: "str | Document", store: str | None) -> bool:
 	"""True when Website Item ``web_item`` (a name or a document) is sold in ``store``. A document is read
 	as it stands in memory (a page being rendered); a name is read from the database, never a cache."""
 	if not isinstance(web_item, str):
-		further = cast("list[WebsiteItemStore]", web_item.get("additional_stores") or [])
+		further: list[WebsiteItemStore] = cast(
+			"list[WebsiteItemStore]", web_item.get("additional_stores") or []
+		)
 		return web_item.get("webshop_store") == store or any(row.webshop_store == store for row in further)
 	if frappe.db.get_value("Website Item", web_item, "webshop_store") == store:
 		return True

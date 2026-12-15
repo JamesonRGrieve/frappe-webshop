@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 	from webshop.webshop.discounts.fields import LimitedPricingRule, SellingDocument, SellingLine
 
 
-def transaction_rules(doc: "SellingDocument", condition: str) -> list[str]:
+def transaction_rules(doc: SellingDocument, condition: str) -> list[str]:
 	"""The enabled transaction rules matching ``condition`` (SQL on `tabPricing Rule`) whose conditions ``doc``
 	meets, as ERPNext selects transaction rules (``apply_pricing_rule_on_transaction``)."""
 	values: dict[str, object] = {}
@@ -36,7 +36,7 @@ def transaction_rules(doc: "SellingDocument", condition: str) -> list[str]:
 	return [str(rule["name"]) for rule in rules]
 
 
-def pricing_rule(name: str) -> "LimitedPricingRule":
+def pricing_rule(name: str) -> LimitedPricingRule:
 	"""The Pricing Rule ``name`` (cached), with the fork's fields."""
 	return cast("LimitedPricingRule", frappe.get_cached_doc("Pricing Rule", name))
 
@@ -47,7 +47,7 @@ def applied_rule_names(pricing_rules: str | None) -> list[str]:
 	return names
 
 
-def item_rule_names(doc: "SellingDocument") -> dict[str, list["SellingLine"]]:
+def item_rule_names(doc: SellingDocument) -> dict[str, list["SellingLine"]]:
 	"""The rules ERPNext applied to ``doc``'s lines (their ``pricing_rules``), each with its lines."""
 	found: dict[str, list[SellingLine]] = {}
 	for row in doc.items:
@@ -56,7 +56,7 @@ def item_rule_names(doc: "SellingDocument") -> dict[str, list["SellingLine"]]:
 	return found
 
 
-def with_its_code(rule: "LimitedPricingRule", doc: "SellingDocument") -> bool:
+def with_its_code(rule: LimitedPricingRule, doc: SellingDocument) -> bool:
 	"""A coupon code's rule applies only with one of its codes."""
 	if not rule.coupon_code_based:
 		return True

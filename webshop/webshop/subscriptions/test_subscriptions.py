@@ -70,14 +70,14 @@ def cart_quotation() -> "Quotation":
 	return quotation
 
 
-def plan_document(currency: str, **line: object) -> "tuple[PlanDocument, PlanLine]":
+def plan_document(currency: str, **line: object) -> tuple[PlanDocument, PlanLine]:
 	"""An unsaved Quotation in ``currency`` with one _Test Item line on the plan, ``line`` changed; and the line."""
 	row = {"idx": 1, "item_code": ITEM, LINE_PLAN: SELLING_PLAN, **line}
 	doc = cast("PlanDocument", frappe.get_doc({"doctype": "Quotation", "currency": currency, "items": [row]}))
 	return doc, cast("PlanLine", doc.items[0])
 
 
-def subscription_of(order: "SalesOrder") -> "Subscription":
+def subscription_of(order: "SalesOrder") -> Subscription:
 	name = frappe.db.get_value("Sales Order Item", order.items[0].name, LINE_SUBSCRIPTION)
 	return cast("Subscription", frappe.get_doc("Subscription", str(name)))
 
