@@ -204,6 +204,9 @@ class TestProductOptions(FrappeTestCase):
 		self.assertEqual((row.price_list_rate, row.get(BASE_RATE)), (60, 50))
 		self.assertFalse(options.price_lines(priced))
 		options.validate(quotation)
+		row.price_list_rate = 40
+		options.validate(quotation)
+		self.assertEqual((row.price_list_rate, row.rate), (50, 50), "options put back")
 
 	def test_a_cart_line_needs_its_required_options(self):
 		line = {"idx": 1, "item_code": ITEM, "item_name": ITEM}
