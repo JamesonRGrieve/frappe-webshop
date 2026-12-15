@@ -337,7 +337,9 @@ def rate_plan(item_code: str, rate: float, plan: Plan, currency: str) -> str:
 def surcharge_item(like: str) -> str:
 	"""The non-stock service Item an options surcharge renews as (made on demand, in ``like``'s group and UOM)."""
 	if not frappe.db.exists("Item", SURCHARGE_ITEM):
-		group, uom = cast("tuple[str, str]", frappe.get_cached_value("Item", like, ["item_group", "stock_uom"]))
+		group, uom = cast(
+			"tuple[str, str]", frappe.get_cached_value("Item", like, ["item_group", "stock_uom"])
+		)
 		item = frappe.get_doc(
 			{
 				"doctype": "Item",

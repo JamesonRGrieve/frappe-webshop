@@ -246,9 +246,7 @@ class TestProductOptions(FrappeTestCase):
 				self.assertEqual(self.lines(cart), [(ITEM, 1, 0), (ITEM, 3, 10)], "a line of its own")
 				self.assertEqual(frappe.db.get_value("File", str(art.name), "attached_to_name"), cart.name)
 				options.add_to_cart_with_options(ITEM, 2, chosen)
-				self.assertEqual(
-					self.lines(cart), [(ITEM, 1, 0), (ITEM, 5, 10)], "the same choices: added"
-				)
+				self.assertEqual(self.lines(cart), [(ITEM, 1, 0), (ITEM, 5, 10)], "the same choices: added")
 				options.add_to_cart_with_options(ITEM, 0, {COLOUR: "Blue"})
 				self.assertEqual(len(cart.items), 3, "other choices: another line")
 				self.assertEqual(cart.items[2].qty, 1)
