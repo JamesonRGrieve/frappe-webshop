@@ -6,7 +6,6 @@ composite's parts), a renewal invoice's Delivery Note to the order's address (su
 else a draft and a ToDo for the Stock User role), and cancelling the order."""
 
 import json
-
 from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock, patch
 
