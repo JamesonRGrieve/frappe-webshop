@@ -154,7 +154,7 @@ def add_composite_to_cart(item_code: str, choices: str | dict[str, str], qty: fl
 	picked = pick(web_item, cast("dict[str, object]", chosen))
 	products = flt(qty) or 1
 	composite_id = frappe.generate_hash(length=12)
-	quotation = cast("Quotation", cart._get_cart_quotation())
+	quotation = cart._get_cart_quotation()
 	for part in picked:
 		warehouse = frappe.get_cached_value(
 			"Website Item", {"item_code": part.item_code}, "website_warehouse"
@@ -197,7 +197,7 @@ def refuse_repeated_items(selling: CompositeDocument, item_code: str) -> None:
 def update_composite(composite_id: str, qty: float) -> dict[str, str | None]:
 	"""The cart's composite ``composite_id`` made ``qty`` products: each line its quantity per product times that;
 	0 removes the composite."""
-	quotation = cast("Quotation", cart._get_cart_quotation())
+	quotation = cart._get_cart_quotation()
 	selling: CompositeDocument = cast("CompositeDocument", quotation)
 	lines = [row for row in selling.items if row.webshop_composite_id == composite_id]
 	if not lines:

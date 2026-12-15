@@ -2,6 +2,7 @@
 # License: GNU General Public License v3. See license.txt
 
 from contextlib import contextmanager
+from typing import TYPE_CHECKING, cast  # fork (typed cart helpers)
 
 import frappe
 import frappe.defaults
@@ -24,6 +25,11 @@ from webshop.webshop.line_pickers.pickers import (  # fork (composites, line pic
 )
 from webshop.webshop.store import apply_store_terms, coupon_store_filters, public_route
 from webshop.webshop.utils.product import get_web_item_qty_in_stock
+
+if TYPE_CHECKING:  # fork (typed cart helpers)
+	from erpnext.selling.doctype.quotation.quotation import Quotation
+	from frappe.model.document import Document
+	from webshop.webshop.line_pickers.pickers import Line
 
 
 class WebsitePriceListMissingError(frappe.ValidationError):
@@ -57,7 +63,7 @@ def system_permissions():
 		frappe.local.new_doc_templates = new_doc_templates
 
 
-def set_cart_count(quotation=None):
+def set_cart_count(quotation: "Document | None" = None) -> None:  # fork (typed cart helpers)
 	if cint(frappe.db.get_singles_value("Webshop Settings", "enabled")):
 		if not quotation:
 			quotation = _get_cart_quotation()
@@ -228,7 +234,8 @@ def update_cart(
 					**picks,  # fork (line pickers)
 				},
 			)
-			refuse_second_pick(quotation.get("items"), item_code, picks)  # fork (line pickers)
+			lines = cast("list[Line]", quotation.get("items"))  # fork (line pickers)
+			refuse_second_pick(lines, item_code, picks)  # fork (line pickers)
 		else:
 			quotation_items[0].qty = qty
 			quotation_items[0].warehouse = warehouse
@@ -397,7 +404,7 @@ def decorate_quotation_doc(doc):
 	return doc
 
 
-def _get_cart_quotation(party=None):
+def _get_cart_quotation(party: "Document | None" = None) -> "Quotation":  # fork (typed cart helpers)
 	"""Return the open Quotation of type "Shopping Cart" or make a new one"""
 	if not party:
 		party = get_party()

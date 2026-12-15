@@ -3,7 +3,7 @@
 Settings' choice of them, rendering in a language from its Translation records, a cart keeping the Public Site
 language it was shopped in, and the order confirmation sent only for a shop order with a template and an address."""
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -46,7 +46,7 @@ class TestMail(FrappeTestCase):
 
 	def order(self, **fields: object) -> "SalesOrder":
 		"""An unsubmitted Sales Order with ``fields``."""
-		order = cast("SalesOrder", make_sales_order(do_not_save=True))
+		order: SalesOrder = make_sales_order(do_not_save=True)
 		order.update(fields)
 		return order.insert()
 

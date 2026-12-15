@@ -14,7 +14,7 @@ rows' and grouped print formats' item names, the product cards' titles, and the 
 specifications table and the category filters already pass their text through ``_()``."""
 
 from collections.abc import MutableMapping
-from typing import Any, overload
+from typing import Any, cast, overload
 
 from frappe import _
 from frappe.model.document import Document
@@ -62,7 +62,8 @@ def translate_attribute[A: MutableMapping[str, Any]](attribute: A) -> A:
 	language: ``label`` for its name, ``value_labels`` (value → text) for its values. The values themselves stay as
 	stored, since they select the variant."""
 	attribute["label"] = translated(attribute.get("attribute"))
-	attribute["value_labels"] = {value: translated(value) for value in attribute.get("values") or []}
+	values = cast("list[str]", attribute.get("values") or [])
+	attribute["value_labels"] = {value: translated(value) for value in values}
 	return attribute
 
 

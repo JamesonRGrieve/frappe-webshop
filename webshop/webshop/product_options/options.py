@@ -294,7 +294,7 @@ def add_to_cart_with_options(
 	if not isinstance(chosen, dict):
 		frappe.throw(_("Options must be given by option name."))
 	choices = choose(item_code, cast("dict[str, object]", chosen))
-	quotation = cast("Quotation", cart._get_cart_quotation())
+	quotation = cart._get_cart_quotation()
 	row = same_configuration(cast("OptionsDocument", quotation), item_code, choices, picks)
 	if row:
 		row.qty = flt(row.qty) + (flt(qty) or 1)
@@ -343,7 +343,7 @@ def refuse_repeated_item(doc: OptionsDocument, item_code: str) -> None:
 @frappe.whitelist(methods=["POST"])
 def update_option_line(line: str, qty: float) -> dict[str, str | None]:
 	"""The cart line ``line`` (one with options) made ``qty``; 0 removes it. Its cart's name, None once empty."""
-	quotation = cast("Quotation", cart._get_cart_quotation())
+	quotation = cart._get_cart_quotation()
 	selling = cast("OptionsDocument", quotation)
 	row = next((row for row in selling.items if row.name == line and line_choices(row)), None)
 	if not row:

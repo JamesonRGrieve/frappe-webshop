@@ -236,16 +236,17 @@ def validate(doc: "Document", _method: str | None = None) -> None:
 def set_line_plan(line: str, selling_plan: str | None = None) -> dict[str, str]:
 	"""The cart line ``line`` bought on ``selling_plan`` (one its item offers; for a composite's line, one the
 	composite offers, set on all of its lines), or once (empty). Its cart's name."""
-	quotation = cast("Quotation", cart._get_cart_quotation())
-	row = next((cast("PlanLine", row) for row in quotation.items if row.name == line), None)
+	quotation = cart._get_cart_quotation()
+	selling = cast("PlanDocument", quotation)
+	row = next((row for row in selling.items if row.name == line), None)
 	if not row:
 		frappe.throw(_("That item is no longer in the cart."))
 	if selling_plan and selling_plan not in {plan.name for plan in offered_plans(plan_item(row))}:
 		frappe.throw(_("{0} can't be bought on that plan.").format(row.item_name))
 	composite_id = row.get(COMPOSITE_ID)
 	lines = [
-		cast("PlanLine", other)
-		for other in quotation.items
+		other
+		for other in selling.items
 		if other.name == line or (composite_id and other.get(COMPOSITE_ID) == composite_id)
 	]
 	for other in lines:
@@ -377,10 +378,10 @@ def deliver_renewal(doc: "Document", _method: str | None = None) -> str | None:
 	order_name = frappe.db.get_value("Subscription", invoice.subscription, SUBSCRIPTION_ORDER)
 	if not order_name:
 		return None
-	if not any(frappe.get_cached_value("Item", row.item_code, "is_stock_item") for row in invoice.items):
+	if not any(is_stock_item(row.item_code) for row in invoice.items):
 		return None
 	order = frappe.get_doc("Sales Order", str(order_name))
-	warehouses = {row.item_code: row.warehouse for row in order.items if row.warehouse}
+	warehouses = {row.item_code: row.warehouse for row in cast("PlanDocument", order).items if row.warehouse}
 	note = cast("DeliveryNote", make_delivery_note(invoice.name))
 	for field in ("shipping_address_name", "shipping_address", "customer_address", "address_display"):
 		if order.get(field):
@@ -394,6 +395,10 @@ def deliver_renewal(doc: "Document", _method: str | None = None) -> str | None:
 	if short or failed:
 		ask_stock_users(note, short or [cast("str", failed)])
 	return note.name
+
+
+def is_stock_item(item_code: str) -> bool:
+	return bool(frappe.db.get_value("Item", item_code, "is_stock_item", cache=True))
 
 
 def submit_note(note: DeliveryNote) -> str | None:
@@ -413,13 +418,13 @@ def short_lines(note: DeliveryNote) -> list[str]:
 	counted together), as "item (warehouse): needed, held"."""
 	needed: dict[tuple[str, str], float] = {}
 	for row in note.items:
-		if frappe.get_cached_value("Item", row.item_code, "is_stock_item"):
+		if is_stock_item(row.item_code):
 			key = (row.item_code, str(row.warehouse or ""))
 			needed[key] = needed.get(key, 0.0) + flt(row.stock_qty or row.qty)
 	short: list[str] = []
 	for (item_code, warehouse), qty in needed.items():
 		bin_filters = {"item_code": item_code, "warehouse": warehouse}
-		held = flt(cast("float | None", frappe.db.get_value("Bin", bin_filters, "actual_qty")))
+		held = float(cast("float | None", frappe.db.get_value("Bin", bin_filters, "actual_qty")) or 0)
 		if held < qty:
 			short.append(_("{0} ({1}): {2} needed, {3} held").format(item_code, warehouse or "-", qty, held))
 	return short

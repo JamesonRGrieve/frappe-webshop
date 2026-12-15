@@ -15,7 +15,6 @@ from frappe.utils.data import get_url
 from webshop.webshop.emails.fields import ORDER_CONFIRMATION_FIELD
 
 if TYPE_CHECKING:
-	from frappe.email.doctype.email_template.email_template import EmailTemplate
 	from frappe.model.document import Document
 
 CART = "Shopping Cart"
@@ -25,12 +24,14 @@ LANGUAGE_COOKIE = "preferred_language"
 def render(template: str, context: dict[str, object], language: str | None) -> tuple[str, str]:
 	"""The Email Template ``template``'s subject and message rendered with ``context`` in ``language`` (None: the
 	site's)."""
-	doc = cast("EmailTemplate", frappe.get_cached_doc("Email Template", template))
+	doc = frappe.get_cached_doc("Email Template", template)
 	body = doc.response_html if doc.use_html else doc.response
-	with print_language(language or None):
-		subject = frappe.render_template(doc.subject or "", context)
-		message = frappe.render_template(body or "", context)
-	return subject, message
+	with print_language(language or ""):
+		return rendered(doc.subject or "", context), rendered(body or "", context)
+
+
+def rendered(text: str, context: dict[str, object]) -> str:
+	return str(frappe.render_template(text, context))
 
 
 def store_name(store: str | None) -> str:

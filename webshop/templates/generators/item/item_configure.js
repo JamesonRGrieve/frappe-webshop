@@ -17,7 +17,7 @@ class ItemConfigure {
 				fieldname: a.attribute,
 				options: a.values.map((v) => {
 					return {
-						label: (a.value_labels || {})[v] || v, // fork (languages): the value's text in the language
+						label: a.value_labels?.[v] || v, // fork (languages): the value's text in the language
 						value: v,
 					};
 				}),
