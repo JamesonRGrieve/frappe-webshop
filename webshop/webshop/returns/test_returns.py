@@ -258,6 +258,7 @@ class TestPortal(FrappeTestCase):
 			get_context({})
 		self.assertIn("redirect-to=", frappe.local.flags.redirect_location)
 		frappe.set_user(USER)
+		frappe.form_dict.order = so.name  # set_user starts a fresh form_dict
 		context: dict[str, Any] = {}
 		with patch.object(portal.frappe, "has_website_permission", return_value=True):
 			get_context(context)

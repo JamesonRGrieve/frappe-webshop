@@ -185,6 +185,9 @@ stores per site**.
   composite lines alone (`composites.fields.is_upstream_line`, marked lines). The cart, the order page
   (`includes/order/composite_line.html`) and the "Webshop Grouped Quotation / Sales Order / Sales Invoice" print
   formats (`templates/print/grouped_order.html`) show a composite as one row (`webshop_composite_group`).
+  A part also on its own cart line, or in a second composite, is the same item on several lines: ERPNext refuses that
+  ("entered multiple times") unless Selling Settings `allow_multiple_items` is on, so a store selling composites
+  turns it on (the tests do, with `change_settings`).
 
 - **Subscriptions** (`webshop/webshop/subscriptions/`, issue #11; patch `add_subscriptions`; doctypes `Webshop Selling
   Plan` (a label on an ERPNext Subscription Plan: its item, interval and price) and `Website Item Selling Plan` (Website

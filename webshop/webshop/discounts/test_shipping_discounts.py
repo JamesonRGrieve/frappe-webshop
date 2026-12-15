@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 
 test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
+COMPANY = "_Test Company"  # ERPNext's test company, in INR
 SHIPPING_ACCOUNT = "_Test Account Shipping Charges - _TC"
 FLAT, BANDED, OTHER = (
 	"_Test Webshop Flat Shipping",
@@ -85,7 +86,7 @@ def make_shipping_rule(
 			"doctype": "Shipping Rule",
 			"label": name,
 			"shipping_rule_type": "Selling",
-			"company": "_Test Company",
+			"company": COMPANY,
 			"account": SHIPPING_ACCOUNT,
 			"cost_center": "_Test Cost Center - _TC",
 			"calculate_based_on": based_on,
@@ -108,7 +109,7 @@ def make_rule(shipping_discount: str, value: float = 0, **fields: object) -> Lim
 			"rate_or_discount": "Discount Percentage",
 			"discount_percentage": 0,
 			"selling": 1,
-			"company": "_Test Company",
+			"company": COMPANY,
 			"currency": "INR",
 			"shipping_discount": shipping_discount,
 			"shipping_discount_value": value,
@@ -268,7 +269,7 @@ class TestShippingDiscounts(FrappeTestCase):
 			doc = frappe.get_doc(
 				{
 					"doctype": doctype,
-					"company": "_Test Company",
+					"company": COMPANY,
 					"customer": "_Test Customer",
 					"party_name": "_Test Customer",
 					"debit_to": "Debtors - _TC",
@@ -326,7 +327,7 @@ class TestShippingDiscountEdges(FrappeTestCase):
 			{"item_code": "A", "base_net_amount": 30, "total_weight": 2},
 			{"item_code": "B", "base_net_amount": 20, "total_weight": 3},
 			currency="INR",
-			company_currency="INR",
+			company=COMPANY,
 		)
 		by_total = FakeShippingRule(calculate_based_on="Net Total")
 		by_weight = FakeShippingRule(calculate_based_on="Net Weight")
@@ -334,12 +335,12 @@ class TestShippingDiscountEdges(FrappeTestCase):
 		self.assertEqual(charge_without(by_weight, doc, NoItems()), 5)
 
 	def test_charge_without_in_the_documents_currency(self):
-		doc = unsaved_order({"item_code": "A"}, currency="USD", company_currency="INR", conversion_rate=3)
+		doc = unsaved_order({"item_code": "A"}, currency="USD", company=COMPANY, conversion_rate=3)
 		fixed = FakeShippingRule(calculate_based_on="Fixed", shipping_amount=100)
 		self.assertEqual(charge_without(fixed, doc, NoItems()), 33.33)
 
 	def test_charge_without_on_a_hooked_basis_asks_the_hook(self):
-		doc = unsaved_order({"item_code": "A"}, {"item_code": "B"}, currency="INR", company_currency="INR")
+		doc = unsaved_order({"item_code": "A"}, {"item_code": "B"}, currency="INR", company=COMPANY)
 		calls: list[list[SellingLine]] = []
 
 		def charge_for_lines(_rule: object, _doc: SellingDocument, priced: "list[SellingLine]") -> float:
@@ -356,7 +357,7 @@ class TestShippingDiscountEdges(FrappeTestCase):
 		self.assertEqual(calls, [doc.items, doc.items])
 
 	def test_charge_without_on_a_hooked_basis_without_the_hook_refuses(self):
-		doc = unsaved_order({"item_code": "A"}, currency="INR", company_currency="INR")
+		doc = unsaved_order({"item_code": "A"}, currency="INR", company=COMPANY)
 		rule = FakeShippingRule(name="R", calculate_based_on="Table Rate", shipping_amount=999)
 		with patch("frappe.get_hooks", return_value=[]), self.assertRaises(frappe.ValidationError):
 			charge_without(rule, doc, NoItems())

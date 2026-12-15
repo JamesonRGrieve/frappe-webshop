@@ -25,6 +25,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from frappe.model.document import Document
 	from frappe.types import DF
 	from webshop.webshop.doctype.webshop_settings.webshop_settings import WebshopSettings
@@ -196,13 +197,13 @@ def overlay_store(settings: "Document", store: "WebshopStore") -> "StoreSettings
 	return overlaid
 
 
-def apply_store_terms(doc: "Document", settings: "Document") -> None:
+def apply_store_terms(doc: Quotation, settings: "Document") -> None:
 	"""Put the store's order terms (``order_terms``, the store's own text) on a cart quotation that has
 	none, so the cart, the quotation and the sales order made from it carry them. No store or no terms:
 	unchanged."""
 	terms = settings.get("order_terms")
 	if terms and not doc.get("terms"):
-		doc.set("terms", terms)
+		doc.terms = cast("str", terms)
 
 
 def get_store_settings(settings: "Document") -> "StoreSettings":

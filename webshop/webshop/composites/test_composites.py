@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import frappe
 from erpnext.selling.doctype.quotation.test_quotation import make_quotation
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests.utils import FrappeTestCase, change_settings
 from webshop.patches.add_composites import execute as run_composites_patch
 from webshop.webshop.composites import composite
 from webshop.webshop.composites.fields import COMPOSITE_ID, COMPOSITE_ITEM, UNIT_QTY
@@ -64,6 +64,8 @@ def draft_cart(lines: list[dict[str, object]] | None = None) -> "Quotation":
 class TestComposites(FrappeTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
+		# A part may also be in the cart on its own line, or in another composite: the same item on several lines.
+		self.enterContext(change_settings("Selling Settings", {"allow_multiple_items": 1}))
 		run_composites_patch()
 		web_item = make_composite()
 		self.web_item_name = str(web_item.name)

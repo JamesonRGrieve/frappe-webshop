@@ -40,7 +40,24 @@ def make_option(name: str, option_type: str, **fields: object) -> "Document":
 	return frappe.get_doc(doc).insert()
 
 
-def private_file(name: str = "art.pdf", content: bytes = b"%PDF-1.4") -> File:
+def pdf(padding: int = 0) -> bytes:
+	"""A minimal well-formed PDF (no pages), ``padding`` bytes of comment larger: Frappe reads an uploaded PDF
+	for script, so a bare header won't upload."""
+	parts = [b"%PDF-1.4\n" + (b"%" + b"x" * padding + b"\n" if padding else b"")]
+	offsets: list[int] = []
+	objects = (b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [] /Count 0 >>")
+	for number, body in enumerate(objects, 1):
+		offsets.append(sum(map(len, parts)))
+		parts.append(b"%d 0 obj\n%s\nendobj\n" % (number, body))
+	xref = sum(map(len, parts))
+	entries = b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+	parts.append(b"xref\n0 3\n0000000000 65535 f \n" + entries)
+	parts.append(b"trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref)
+	return b"".join(parts)
+
+
+def private_file(name: str = "art.pdf", content: bytes | None = None) -> File:
+	content = pdf() if content is None else content
 	doc = {"doctype": "File", "file_name": name, "content": content, "is_private": 1}
 	return cast("File", frappe.get_doc(doc).insert())
 
@@ -139,7 +156,7 @@ class TestProductOptions(FrappeTestCase):
 			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: "/private/files/someone-elses.pdf"})
 		with self.assertRaises(frappe.ValidationError):
 			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(private_file("art.png", b"png"))})
-		big = private_file("big.pdf", b"x" * (1024 * 1024 + 1))
+		big = private_file("big.pdf", pdf(padding=1024 * 1024))
 		with self.assertRaises(frappe.ValidationError):
 			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(big)})
 		frappe.set_user("Guest")

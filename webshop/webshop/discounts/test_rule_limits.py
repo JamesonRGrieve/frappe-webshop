@@ -11,7 +11,7 @@ from unittest.mock import patch
 import frappe
 from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests.utils import FrappeTestCase, change_settings
 from webshop.patches.add_automatic_rule_limits import execute as run_automatic_rule_limits_patch
 from webshop.patches.add_promotional_scheme_limits import execute as run_promotional_scheme_limits_patch
 from webshop.patches.add_rule_limits import execute as run_rule_limits_patch
@@ -424,6 +424,8 @@ class TestRuleAllotment(FrappeTestCase):
 			so = order(TWO_LINES)
 			self.assertEqual((so.discount_amount, so.grand_total), (off, 300 - off), units)
 
+	# The free units are a second line of the same item.
+	@change_settings("Selling Settings", {"allow_multiple_items": 1})
 	def test_discounted_quantity_on_a_free_item_rule(self):
 		# Issue #6: buy 1, get 1 free (recursive: one per unit bought) gives at most 3 free units.
 		rule = make_rule(
