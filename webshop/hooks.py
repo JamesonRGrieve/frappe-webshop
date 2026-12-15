@@ -106,6 +106,8 @@ doc_events = {
 			"webshop.webshop.composites.composite.refuse_bare_composites",
 			# fork (subscriptions): a plan line keeps its plan's rate
 			"webshop.webshop.subscriptions.plans.validate",
+			# fork (cart item checks): other apps' webshop_cart_item_checks refuse an item in the cart
+			"webshop.webshop.cart_checks.checks.refuse_items",
 		],
 		"before_validate": [
 			# fork (languages): a cart keeps the language it was shopped in

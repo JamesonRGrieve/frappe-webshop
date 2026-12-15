@@ -253,6 +253,13 @@ stores per site**.
   with the same `line_fields`. A ValidationError from the picker app's checks on the cart's save is shown as the
   cart's error (the product form's error line; a message on the cart page), never a frozen page.
 
+- **Cart item checks** (`webshop/webshop/cart_checks/`, FDM 2026-12-15; the webshop never imports the checking apps,
+  e.g. frappe-compliance's age-restricted items): hook `webshop_cart_item_checks`, dotted paths each
+  `fn(item_code, **kwargs) -> str | None` (the reason the item can't be bought online, or None), given `cart` (the
+  cart Quotation) and `customer` (its Customer, None for a Lead's). `refuse_items` (Quotation `validate`, `Shopping
+  Cart` orders only) runs every check on every line and throws the first message with its row, so adding to the cart
+  (`update_cart` saves) and checkout (`place_order` submits) are both refused, shown as the cart's error.
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |
