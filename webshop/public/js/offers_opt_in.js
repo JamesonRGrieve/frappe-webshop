@@ -34,8 +34,11 @@ function add_signup_box() {
 	if (!form.length || form.find(`#${OPT_IN_BOX}`).length) {
 		return;
 	}
-	frappe.xcall(`${CONSENT}.offers_available`).then((available) => {
-		if (available !== true) {
+	// In a JS file an uninferred type argument is `any`, so the answer's type is named here.
+	/** @type {Promise<boolean>} */
+	const offered = frappe.xcall(`${CONSENT}.offers_available`);
+	offered.then((available) => {
+		if (!available) {
 			return;
 		}
 		form.find(".page-card-body").append(
