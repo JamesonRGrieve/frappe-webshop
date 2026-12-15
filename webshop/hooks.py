@@ -37,6 +37,10 @@ jinja = {
 		# fork (subscriptions): a product's selling plans (product page, cart line)
 		"webshop.webshop.subscriptions.plans.webshop_selling_plans",
 		"webshop.webshop.subscriptions.plans.webshop_plan_item",
+		# fork (line pickers): other apps' choices on a cart line (product page, cart and order rows)
+		"webshop.webshop.line_pickers.pickers.webshop_line_pickers",
+		"webshop.webshop.line_pickers.pickers.webshop_line_picks",
+		"webshop.webshop.line_pickers.pickers.webshop_line_fields",
 	]
 }
 

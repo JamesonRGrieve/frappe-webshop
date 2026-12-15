@@ -30,6 +30,7 @@ import frappe
 from frappe import _
 from frappe.utils.data import cint, cstr, escape_html, flt, getdate
 from webshop.webshop.composites.fields import COMPOSITE_ID
+from webshop.webshop.line_pickers.pickers import matches, picked_values
 from webshop.webshop.product_options.fields import PRODUCT_OPTIONS
 from webshop.webshop.shopping_cart import cart
 
@@ -280,22 +281,26 @@ def validate(doc: "Document", _method: str | None = None) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def add_to_cart_with_options(
-	item_code: str, qty: float = 1, options: str | dict[str, str] | None = None
+	item_code: str,
+	qty: float = 1,
+	options: str | dict[str, str] | None = None,
+	line_fields: str | dict[str, object] | None = None,
 ) -> dict[str, str]:
 	"""The product page's add-to-cart with options: ``item_code`` with its options ``options`` (option → value,
-	JSON) checked and priced. The same choices again add ``qty`` to their line; other choices get a line of their
-	own. Its cart's name."""
+	JSON) checked and priced, and the line pickers' picks ``line_fields`` (``line_pickers.pickers``). The same
+	choices and picks again add ``qty`` to their line; others get a line of their own. Its cart's name."""
+	picks = picked_values(item_code, line_fields, flt(qty) or 1)
 	chosen: object = json.loads(options) if isinstance(options, str) else options or {}
 	if not isinstance(chosen, dict):
 		frappe.throw(_("Options must be given by option name."))
 	choices = choose(item_code, cast("dict[str, object]", chosen))
 	quotation = cast("Quotation", cart._get_cart_quotation())
-	row = same_configuration(cast("OptionsDocument", quotation), item_code, choices)
+	row = same_configuration(cast("OptionsDocument", quotation), item_code, choices, picks)
 	if row:
 		row.qty = flt(row.qty) + (flt(qty) or 1)
 	else:
 		warehouse = frappe.get_cached_value("Website Item", {"item_code": item_code}, "website_warehouse")
-		fields = {"item_code": item_code, "warehouse": warehouse, "qty": flt(qty) or 1}
+		fields = {"item_code": item_code, "warehouse": warehouse, "qty": flt(qty) or 1, **picks}
 		row = cast("OptionLine", quotation.append("items", fields))
 		row.webshop_options = json.dumps(choices) if choices else None
 		refuse_repeated_item(cast("OptionsDocument", quotation), item_code)
@@ -306,10 +311,15 @@ def add_to_cart_with_options(
 	return {"name": str(quotation.name)}
 
 
-def same_configuration(doc: OptionsDocument, item_code: str, choices: list[Choice]) -> OptionLine | None:
-	"""``doc``'s line of ``item_code`` with exactly ``choices`` (none: a plain line), not part of a composite."""
+def same_configuration(
+	doc: OptionsDocument, item_code: str, choices: list[Choice], picks: dict[str, str] | None = None
+) -> OptionLine | None:
+	"""``doc``'s line of ``item_code`` with exactly ``choices`` (none: a plain line) and holding ``picks``, not part
+	of a composite."""
 	for row in doc.items:
-		if row.item_code == item_code and not row.get(COMPOSITE_ID) and line_choices(row) == choices:
+		if row.item_code != item_code or row.get(COMPOSITE_ID) or line_choices(row) != choices:
+			continue
+		if matches(row, picks or {}):
 			return row
 	return None
 

@@ -238,6 +238,21 @@ stores per site**.
   is confirmed by the chosen template through Frappe's queue. The cart reminder (`abandoned_carts.reminders.remind`)
   renders its template the same way.
 
+- **Line pickers** (`webshop/webshop/line_pickers/`, FDM 2026-12-15; the webshop never imports the picker apps, e.g.
+  frappe-bookings): hook `webshop_line_pickers`, dotted paths each `fn(item_code) -> list[{"field", "label",
+  "options": [{"value", "label", "disabled"}]}]` (a list, so a seat can follow a date). The product page shows a
+  required select per picker above Add to Cart (`templates/includes/line_pickers.html`, Jinja `webshop_line_pickers`;
+  `public/js/line_pickers.js`). `cart.update_cart(..., line_fields=)` (marked lines) takes the picks as a JSON dict:
+  only fields some picker of the item declared, each answered with an option that isn't disabled
+  (`picked_values`; a removal takes the values as they are). A line matches on item and picks (`picked_lines`,
+  `kept_lines`), so two dates are two lines and qty 0 removes only that line; a second line of the item needs
+  `allow_multiple_items`, else refused by name (`refuse_second_pick`). The picks are the line's own fields (the picker
+  app's custom field, e.g. `bk_occurrence`); the cart, options rows and order page show each option's label
+  (`includes/cart/line_picks.html`, Jinja `webshop_line_picks`, `webshop_line_fields` for the JS, which sends them
+  back with every qty, notes or remove of that row). A product with options too is added by `add_to_cart_with_options`
+  with the same `line_fields`. A ValidationError from the picker app's checks on the cart's save is shown as the
+  cart's error (the product form's error line; a message on the cart page), never a frozen page.
+
 ## Where it diverges from upstream (in place, guarded, `# fork (multi-store)` / `# fork (discount limits)` comments)
 
 | Upstream site | Change |

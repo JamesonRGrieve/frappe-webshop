@@ -1,0 +1,9 @@
+{# fork (line pickers): a cart line's picks under its item; line_pickers.js sends them back with qty changes #}
+{% set picks = webshop_line_picks(d) %}
+{% if picks %}
+<div class="item-subtitle mr-2 webshop-line-picks" data-line-fields="{{ webshop_line_fields(d) | e }}">
+	{% for pick in picks %}
+	<div>{{ pick.label | e }}: {{ pick.display | e }}</div>
+	{% endfor %}
+</div>
+{% endif %}

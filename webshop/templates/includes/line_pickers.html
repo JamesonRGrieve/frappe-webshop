@@ -1,0 +1,18 @@
+{# fork (line pickers): other apps' required choices (webshop_line_pickers hook), posted with add-to-cart by line_pickers.js #}
+{% set line_pickers = webshop_line_pickers(item_code) %}
+{% if line_pickers %}
+<form id="webshop-line-pickers" class="mt-4" data-item-code="{{ item_code | e }}" novalidate>
+	{% for picker in line_pickers %}
+	<div class="form-group" data-picker-field="{{ picker.field | e }}">
+		<label for="webshop-picker-{{ loop.index }}">{{ _(picker.label) }} *</label>
+		<select id="webshop-picker-{{ loop.index }}" class="form-control" required>
+			<option value="">{{ _("Choose…") }}</option>
+			{% for option in picker.options %}
+			<option value="{{ option.value | e }}" {% if option.disabled %}disabled{% endif %}>{{ option.label | e }}</option>
+			{% endfor %}
+		</select>
+	</div>
+	{% endfor %}
+	<div class="text-danger small webshop-line-pickers-error" role="alert"></div>
+</form>
+{% endif %}

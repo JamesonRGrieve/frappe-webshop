@@ -16,6 +16,7 @@
 		<div class="col-xs-8 col-sm-10">
 			<div class="font-weight-bold">{{ _(d.item_name) }}</div>{# fork (languages): the line's name in the request's language #}
 			{{ d.item_code }}
+			{% include "webshop/templates/includes/cart/line_picks.html" %}{# fork (line pickers) #}
 			<div class="text-muted small item-description">
 				{{ html2text(_(d.description or "")) | truncate(140) }}{# fork (languages) #}
 			</div>

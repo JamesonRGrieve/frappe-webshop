@@ -13,9 +13,14 @@ from frappe.contacts.doctype.contact.contact import get_contact_name
 from frappe.utils import cint, cstr, flt, get_fullname
 from frappe.utils.nestedset import get_root_of
 
-from webshop.webshop.composites.fields import is_upstream_line  # fork (composites)
 from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
+)
+from webshop.webshop.line_pickers.pickers import (  # fork (composites, line pickers)
+	kept_lines,
+	picked_lines,
+	picked_values,
+	refuse_second_pick,
 )
 from webshop.webshop.store import apply_store_terms, coupon_store_filters, public_route
 from webshop.webshop.utils.product import get_web_item_qty_in_stock
@@ -183,16 +188,24 @@ def request_for_quotation():
 
 
 @frappe.whitelist()
-def update_cart(item_code, qty, additional_notes=None, with_items=False):
+def update_cart(
+	item_code: str,
+	qty: float | str,
+	additional_notes: str | None = None,
+	with_items: bool | int | str = False,
+	line_fields: str | dict[str, object] | None = None,  # fork (line pickers): the picks, a JSON dict
+):
 	quotation = _get_cart_quotation()
 
 	empty_card = False
 	qty = flt(qty)
+	picks = picked_values(item_code, line_fields, qty)  # fork (line pickers): a line per item and picks
 	if qty == 0:
 		quotation_items = quotation.get("items", {"item_code": ["!=", item_code]})
 		# fork (composites): a composite's lines go only with their composite (composites.update_composite)
+		# fork (line pickers): with picks, only the line holding them goes
 		same_item = quotation.get("items", {"item_code": item_code})
-		quotation_items += [d for d in same_item if not is_upstream_line(d)]
+		quotation_items += kept_lines(same_item, picks)
 		if quotation_items:
 			quotation.set("items", quotation_items)
 		else:
@@ -202,7 +215,7 @@ def update_cart(item_code, qty, additional_notes=None, with_items=False):
 		warehouse = frappe.get_cached_value("Website Item", {"item_code": item_code}, "website_warehouse")
 
 		quotation_items = quotation.get("items", {"item_code": item_code})
-		quotation_items = [d for d in quotation_items if is_upstream_line(d)]  # fork (composites)
+		quotation_items = picked_lines(quotation_items, picks)  # fork (composites, line pickers)
 		if not quotation_items:
 			quotation.append(
 				"items",
@@ -212,8 +225,10 @@ def update_cart(item_code, qty, additional_notes=None, with_items=False):
 					"qty": qty,
 					"additional_notes": additional_notes,
 					"warehouse": warehouse,
+					**picks,  # fork (line pickers)
 				},
 			)
+			refuse_second_pick(quotation.get("items"), item_code, picks)  # fork (line pickers)
 		else:
 			quotation_items[0].qty = qty
 			quotation_items[0].warehouse = warehouse

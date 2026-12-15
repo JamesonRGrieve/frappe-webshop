@@ -1,6 +1,8 @@
 // fork (product options, issue #9): on a product page with options, add-to-cart sends them along. The
 // options form is templates/includes/product_options.html; files are uploaded first, as private files. A cart
 // line with options (templates/includes/cart/options_row.html) is changed or removed by its own line.
+import { chosen_picks } from "./line_pickers";
+
 const FORM_ID = "webshop-product-options";
 const ADD_WITH_OPTIONS = "/api/method/webshop.webshop.product_options.options.add_to_cart_with_options";
 
@@ -107,12 +109,21 @@ async function add_with_options(form, button) {
 	if (!form.reportValidity()) {
 		return;
 	}
+	// fork (line pickers): another app's required choices on the same product go along as line_fields.
+	const pickers = document.getElementById("webshop-line-pickers");
+	const picks = pickers instanceof HTMLFormElement ? chosen_picks(pickers) : "";
+	if (picks === null) {
+		return;
+	}
 	button.disabled = true;
 	try {
 		const body = new FormData();
 		body.append("item_code", form.getAttribute("data-item-code") || "");
 		body.append("qty", "1");
 		body.append("options", JSON.stringify(await chosen_options(form)));
+		if (picks) {
+			body.append("line_fields", picks);
+		}
 		await post(ADD_WITH_OPTIONS, body);
 		window.location.href = "/cart";
 	} catch (failure) {
