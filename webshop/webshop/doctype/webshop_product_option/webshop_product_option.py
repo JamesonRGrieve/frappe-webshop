@@ -14,7 +14,6 @@ class WebshopProductOption(Document):
 
 	if TYPE_CHECKING:
 		from frappe.types import DF
-
 		from webshop.webshop.doctype.webshop_product_option_value.webshop_product_option_value import (
 			WebshopProductOptionValue,
 		)

@@ -3,7 +3,6 @@
 
 import frappe
 from frappe import _
-
 from webshop.webshop.catalog_mode.fields import CATALOG_ONLY
 
 

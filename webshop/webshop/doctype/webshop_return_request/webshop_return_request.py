@@ -28,7 +28,6 @@ class WebshopReturnRequest(Document):
 
 	if TYPE_CHECKING:
 		from frappe.types import DF
-
 		from webshop.webshop.doctype.webshop_return_request_item.webshop_return_request_item import (
 			WebshopReturnRequestItem,
 		)

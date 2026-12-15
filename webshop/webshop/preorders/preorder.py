@@ -2,7 +2,6 @@
 """Fork (pre-orders, issue #7): which items sell as pre-orders now, and the cart lines' flag."""
 
 import frappe
-
 from webshop.webshop.preorders.fields import ALLOW_PREORDER, AVAILABLE_ON, IS_PREORDER
 from webshop.webshop.utils.product import get_web_item_qty_in_stock
 
