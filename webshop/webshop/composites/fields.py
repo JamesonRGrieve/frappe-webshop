@@ -19,7 +19,6 @@ if TYPE_CHECKING:
 
 		item_code: str
 		item_name: str
-		warehouse: str | None
 		idx: int
 		qty: float
 		amount: float

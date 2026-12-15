@@ -178,9 +178,9 @@ def add_composite_to_cart(item_code: str, choices: str | dict[str, str], qty: fl
 def refuse_repeated_items(selling: CompositeDocument, item_code: str) -> None:
 	"""A part already in the cart (on its own or in another composite) is the same item on a second line, which
 	ERPNext allows only with Selling Settings' ``allow_multiple_items``: refused here by name, not by ERPNext's
-	generic duplicate-row error."""
-	lines = [(row.item_code, row.warehouse) for row in selling.items]
-	if len(lines) == len(set(lines)):
+	generic duplicate-row error. By item alone: a new line's warehouse is only filled in by ERPNext's validate."""
+	items = [row.item_code for row in selling.items]
+	if len(items) == len(set(items)):
 		return
 	# Uncached: the request's value cache keeps a single's value after the settings are saved.
 	if frappe.db.get_single_value("Selling Settings", "allow_multiple_items", cache=False):
