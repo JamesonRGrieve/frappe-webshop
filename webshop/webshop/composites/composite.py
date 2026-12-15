@@ -180,8 +180,10 @@ def refuse_repeated_items(selling: CompositeDocument, item_code: str) -> None:
 	ERPNext allows only with Selling Settings' ``allow_multiple_items``: refused here by name, not by ERPNext's
 	generic duplicate-row error."""
 	lines = [(row.item_code, row.warehouse) for row in selling.items]
-	repeats = len(lines) != len(set(lines))
-	if not repeats or frappe.db.get_single_value("Selling Settings", "allow_multiple_items"):
+	if len(lines) == len(set(lines)):
+		return
+	# Uncached: the request's value cache keeps a single's value after the settings are saved.
+	if frappe.db.get_single_value("Selling Settings", "allow_multiple_items", cache=False):
 		return
 	message = _(
 		"{0}: a part of it is already in the cart, and an item can be on more than one cart line only when "

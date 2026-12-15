@@ -117,7 +117,7 @@ class TestComposites(FrappeTestCase):
 			self.assertEqual(self.lines(composite_id), [(BASE, 1)], "no part repeats the cart's own line")
 			with self.assertRaises(frappe.ValidationError) as refused:
 				self.add()
-		self.assertIn("Allow Item to Be Added Multiple Times", str(refused.exception))
+		self.assertIn("is already in the cart", str(refused.exception), "the app's refusal, not ERPNext's")
 
 	def test_each_part_is_its_own_line(self):
 		composite_id = self.add(qty=2)
