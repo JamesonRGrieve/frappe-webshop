@@ -177,6 +177,14 @@ class TestReturns(FrappeTestCase):
 		self.assertEqual(note.items[0].qty, -3)
 		self.assertEqual(stock(), before + 3, "the credit note doesn't move stock again")
 
+	def test_the_oldest_delivery_covers_the_return_alone(self):
+		so = order()
+		first = deliver(so, 4)
+		deliver(so, 6)
+		doc = request(so, 3, "Received")
+		(returned,) = (doc.return_delivery_notes or "").split("\n")
+		self.assertEqual(frappe.db.get_value("Delivery Note", returned, "return_against"), first.name)
+
 	def test_refunded_needs_an_invoice(self):
 		so = order()
 		deliver(so)

@@ -28,6 +28,7 @@ test_dependencies = ["Item", "Price List", "Customer Group", "Customer"]
 ITEM = "_Test Item"
 SUBSCRIPTION_PLAN = "_Test Webshop Monthly"
 SELLING_PLAN = "_Test Webshop Every Month"
+SERVICE = "_Test Webshop Service"
 
 
 def make_plans() -> None:
@@ -54,6 +55,21 @@ def make_plans() -> None:
 	web_item = frappe.get_doc("Website Item", website_item_of(ITEM))
 	web_item.set("selling_plans", [{"selling_plan": SELLING_PLAN}])
 	web_item.save()
+
+
+def make_service() -> str:
+	"""A non-stock Item: nothing to ship."""
+	if not frappe.db.exists("Item", SERVICE):
+		item = {
+			"doctype": "Item",
+			"item_code": SERVICE,
+			"item_name": SERVICE,
+			"item_group": "_Test Item Group",
+			"stock_uom": "_Test UOM",
+			"is_stock_item": 0,
+		}
+		frappe.get_doc(item).insert()
+	return SERVICE
 
 
 def plan_order() -> "SalesOrder":
@@ -133,7 +149,18 @@ class TestSubscriptions(FrappeTestCase):
 				plans.check_line(*plan_document("INR", **change))
 		with self.assertRaises(frappe.ValidationError):
 			plans.check_line(*plan_document("USD"))
+		with (
+			patch.object(plans, "subscription_plan", return_value=None),
+			self.assertRaises(frappe.ValidationError),
+		):
+			plans.check_line(*plan_document("INR"))
 		plans.check_line(*plan_document("INR"))
+
+	def test_validate_puts_the_plan_rate_back(self):
+		quotation = cart_quotation()
+		quotation.items[0].set(LINE_PLAN, SELLING_PLAN)
+		plans.validate(quotation)
+		self.assertEqual((quotation.items[0].price_list_rate, quotation.items[0].rate), (80, 80))
 
 	def test_the_cart_line_plan(self):
 		quotation = cart_quotation()
@@ -177,5 +204,11 @@ class TestSubscriptions(FrappeTestCase):
 		self.assertEqual((note["warehouse"], note["qty"]), (order.items[0].warehouse, 2))
 		self.assertEqual(frappe.db.get_value("Delivery Note", str(note["parent"]), "docstatus"), 0)
 		self.assertIsNone(plans.deliver_renewal(frappe.get_doc({"doctype": "Sales Invoice", "items": []})))
+		renewal = {"doctype": "Sales Invoice", "subscription": name, "items": [{"item_code": ITEM}]}
+		frappe.db.set_value("Subscription", name, SUBSCRIPTION_ORDER, None)
+		self.assertIsNone(plans.deliver_renewal(frappe.get_doc(renewal)), "a subscription of no order")
+		frappe.db.set_value("Subscription", name, SUBSCRIPTION_ORDER, order.name)
+		renewal["items"] = [{"item_code": make_service()}]
+		self.assertIsNone(plans.deliver_renewal(frappe.get_doc(renewal)), "nothing to ship")
 		monthly = plans.next_start(getdate(nowdate()), plans.Plan(name=SUBSCRIPTION_PLAN))
 		self.assertEqual(getdate(monthly), getdate(add_months(nowdate(), 1)), "Month by default")

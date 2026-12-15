@@ -4,13 +4,14 @@ unsubscribes (the list's own and global) honoured, one reminder per due cart of 
 signed, expiring restore link."""
 
 from datetime import datetime
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.data import add_to_date, now_datetime
 from webshop.patches.add_abandoned_carts import execute as run_abandoned_carts_patch
+from webshop.templates.pages import cart as cart_page
 from webshop.webshop.abandoned_carts import consent, reminders
 from webshop.webshop.abandoned_carts.fields import REMINDED_ON
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
@@ -98,6 +99,15 @@ class TestConsent(FrappeTestCase):
 		consent.subscribe_to_offers()
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.count(consent.MEMBER, membership), 1, "a second tick adds nothing")
+
+	def test_the_cart_page_offers_the_box(self):
+		context: Any = frappe._dict()
+		with (
+			patch.object(cart_page, "get_cart_quotation", return_value={"doc": None}),
+			patch.object(cart_page, "offers_available", return_value=True),
+		):
+			cart_page.get_context(context)
+		self.assertTrue(context.offers_available)
 
 	def test_a_guest_cant_subscribe(self):
 		frappe.set_user("Guest")

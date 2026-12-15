@@ -25,6 +25,7 @@ from webshop.webshop.discounts.rule_limits import (
 	automatic_limit,
 	cap_free_items,
 	capped,
+	customer_lineage,
 	enforce,
 	gave,
 	remove,
@@ -141,6 +142,9 @@ class TestRuleEligibility(FrappeTestCase):
 		rule.append("eligible_customer_groups", {"customer_group": OWN_GROUP})
 		rule.save()
 		self.assertEqual(order().net_total, 900)
+
+	def test_a_customer_of_no_group_has_no_lineage(self):
+		self.assertEqual(customer_lineage("_Test No Such Customer"), set())
 
 	def test_group_above_the_customers(self):
 		make_rule(eligible_customer_groups=[{"customer_group": "All Customer Groups"}])

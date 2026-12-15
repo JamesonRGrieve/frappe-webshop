@@ -131,6 +131,25 @@ class TestStorePages(FrappeTestCase):
 			check_impact_on_cart.execute(doc)
 		validate.assert_called()
 
+	def test_price_list_without_a_currency_change_leaves_its_stores(self):
+		doc = attrs(name=PRICE_LIST, currency="INR")
+		doc.is_new = lambda: False
+		doc.get_doc_before_save = lambda: attrs(currency="INR")
+		with patch.object(WebshopStore, "validate") as validate:
+			check_impact_on_cart.execute(doc)
+		validate.assert_not_called()
+
+	def test_item_group_page_of_a_single_store_site_is_cached_and_translated(self):
+		context = attrs()
+		group = frappe.get_doc("Item Group", "_Test Item Group")
+		with (
+			patch.object(item_group, "is_multi_store", return_value=False),
+			patch.object(item_group, "translate_category") as translate,
+		):
+			group.get_context(context)
+		self.assertNotIn("no_cache", context)
+		translate.assert_called_once_with(group, context)
+
 	def test_item_group_page_is_not_cached_across_stores(self):
 		context = attrs()
 		group = frappe.get_doc("Item Group", "_Test Item Group")
@@ -156,6 +175,17 @@ class TestStorePages(FrappeTestCase):
 		):
 			item.get_context(context)
 		self.assertEqual(context.no_cache, 1)
+
+	def test_product_page_of_a_single_store_site_may_be_cached(self):
+		context = attrs()
+		with (
+			patch.object(website_item, "get_current_store", return_value=None),
+			patch.object(website_item, "is_multi_store", return_value=False),
+			patch.object(website_item, "get_parent_item_groups", side_effect=Stop),
+			self.assertRaises(Stop),
+		):
+			self.web_item().get_context(context)
+		self.assertNotIn("no_cache", context)
 
 	def test_product_page_metatags_link_at_the_hosts_path(self):
 		item = self.web_item()
