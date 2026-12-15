@@ -284,7 +284,8 @@ class TestProductOptions(FrappeTestCase):
 		line = str(lines_of(cart)[0].name)
 		shown = options.webshop_line_choices(lines_of(cart)[0])
 		shown_pairs = [(c.label, c.display) for c in shown]
-		self.assertEqual(shown_pairs, [("Colour", "Red"), ("Engraving", "<b>Hi</b>")])
+		# Colour has no label of its own, so its name is shown; Engraving has one.
+		self.assertEqual(shown_pairs, [(COLOUR, "Red"), ("Engraving", "<b>Hi</b>")])
 		with in_cart(cart):
 			self.assertEqual(options.update_option_line(line, 4), {"name": cart.name})
 			self.assertEqual(lines_of(cart)[0].qty, 4)

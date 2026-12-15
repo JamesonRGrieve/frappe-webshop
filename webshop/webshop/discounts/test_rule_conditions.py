@@ -121,7 +121,9 @@ class TestRuleConditions(FrappeTestCase):
 		rule = unsaved_rule(
 			discount_schedule=[{"weekday": TODAY, "from_time": "00:00:00", "to_time": "00:00:01"}]
 		)
-		last_week = unsaved_order(transaction_date=datetime.date.today() - datetime.timedelta(days=7))
+		# The site's today (TODAY is its weekday), not the runner's: the site's timezone may be a day ahead.
+		today = cast("datetime.date", getdate())
+		last_week = unsaved_order(transaction_date=today - datetime.timedelta(days=7))
 		self.assertTrue(rule_conditions.in_schedule(rule, last_week))
 
 	def test_shipping_methods_and_destinations(self):

@@ -211,9 +211,9 @@ class TestSubscriptions(FrappeTestCase):
 		self.assertFalse(plans.price_lines(cast("PlanDocument", quotation)), "priced once")
 
 	def test_a_plan_line_must_fit(self):
-		for change in ({"item_code": "_Test Item 2"}, {"webshop_composite_id": "abc"}):
-			with self.assertRaises(frappe.ValidationError, msg=str(change)):
-				plans.check_line(*plan_document("INR", **change))
+		# A composite's part may be on its composite's plan since #11 (test_a_composite_shares_one_plan).
+		with self.assertRaises(frappe.ValidationError, msg="another item's plan"):
+			plans.check_line(*plan_document("INR", item_code="_Test Item 2"))
 		with self.assertRaises(frappe.ValidationError):
 			plans.check_line(*plan_document("USD"))
 		with (
@@ -381,6 +381,7 @@ class TestSubscriptions(FrappeTestCase):
 			patch.object(cart, "apply_cart_settings"),
 			MultipleItems(1),
 		):
+			quotation.save()  # the parts' lines get their names, which the cart row sends
 			plans.set_line_plan(str(plan_lines(quotation)[1].name), COMPOSITE_PLAN)
 			got = [row.get(LINE_PLAN) for row in plan_lines(quotation)]
 			self.assertEqual(got, [None, COMPOSITE_PLAN, COMPOSITE_PLAN], "every part, and only them")
