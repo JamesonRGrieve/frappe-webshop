@@ -312,6 +312,9 @@ until mariadb-admin --connect-timeout=10 --silent ping 2>/dev/null; do
 	sleep 2
 done
 mariadb -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('$DB_ROOT_PASSWORD') OR unix_socket; FLUSH PRIVILEGES;"
+# The ping above uses the socket; the bench logs in over TCP (db_host 127.0.0.1). A login that hangs there (a host
+# lookup the container cannot answer) would otherwise surface only as new-site's 2400 s timeout with nothing printed.
+limit 60 "tcp login" env MYSQL_PWD="$DB_ROOT_PASSWORD" mariadb -h 127.0.0.1 -P "$DB_PORT" -uroot --connect-timeout=20 --skip-column-names -e "select 'tcp login: ok'"
 setup_hook() {
 	[ -n "$SETUP_HOOK" ] || return 0
 	limit 600 "setup $1" env SITE="$SITE" BENCH_DIR="$BENCH_DIR" DB_PORT="$DB_PORT" REDIS_PORT="$REDIS_PORT" \
@@ -519,8 +522,9 @@ cd /
 "$BENCH_DIR/env/bin/python" -c "import json,sys
 for d in json.load(open(sys.argv[1])).get('generalDiagnostics', []):
     if d.get('severity') == 'error': print(f\"{d['file']}:{d['range']['start']['line'] + 1}: {d.get('rule', '')} {d['message'].splitlines()[0]}\")" \
-	"$QUALITY/basedpyright.out" 2>/dev/null | sed "s#^$ROOT/##" | sort | head -400 || true
-{ cat "$QUALITY/tsc.out" "$QUALITY/biome.out" | head -200; } || true
+	"$QUALITY/basedpyright.out" 2>/dev/null | sed "s#^$ROOT/##" | sort || true
+# No cap: an owner fixes findings only from this log (checkers never run on a desktop), so every line is printed.
+{ cat "$QUALITY/vulture.out" "$QUALITY/tsc.out" "$QUALITY/biome.out" 2>/dev/null | sed "s#^$ROOT/##"; } || true
 fast_status=0
 $RATCHET check fast "$QUALITY" "$BASELINE" "$QUALITY/verdicts.jsonl" || fast_status=$?
 case $fast_status in
