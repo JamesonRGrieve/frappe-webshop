@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 
 		def get_doc_before_save(self) -> "CompositeDocument | None": ...
 
+
 CHOICES = "composite_choices"
 COMPOSITE_ID = "webshop_composite_id"
 COMPOSITE_ITEM = "webshop_composite_item"

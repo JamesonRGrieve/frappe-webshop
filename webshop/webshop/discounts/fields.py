@@ -149,6 +149,7 @@ if TYPE_CHECKING:
 
 		def validate_all_documents_schedule(self) -> None: ...
 
+
 FREE_SHIPPING, PERCENTAGE, AMOUNT = "Free Shipping", "Percentage", "Amount"
 SHIPPING_DISCOUNTS = (FREE_SHIPPING, PERCENTAGE, AMOUNT)
 # Which units a rule's limited quantity, or its fixed-price sets, take (card 407).
@@ -445,7 +446,7 @@ PRICING_RULE_ALLOTMENT_FIELDS = [
 
 
 # Issue #1: when and with what a rule applies beyond ERPNext's own conditions (``rule_conditions``).
-WEEKDAYS: Final = ("Monday","Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+WEEKDAYS: Final = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 PRICING_RULE_CONDITION_FIELDS = [
 	{
 		"fieldname": "webshop_conditions_section",

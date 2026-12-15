@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 
 		def calculate_taxes_and_totals(self) -> None: ...
 
+
 SELLING_PLANS = "selling_plans"
 LINE_PLAN = "webshop_selling_plan"
 LINE_SUBSCRIPTION = "webshop_subscription"

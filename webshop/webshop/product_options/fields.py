@@ -40,6 +40,7 @@ if TYPE_CHECKING:
 
 		def calculate_taxes_and_totals(self) -> None: ...
 
+
 PRODUCT_OPTIONS = "product_options"
 OPTIONS = "webshop_options"
 OPTIONS_RATE = "webshop_options_rate"

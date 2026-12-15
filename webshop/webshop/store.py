@@ -52,6 +52,7 @@ if TYPE_CHECKING:
 		order_terms: DF.TextEditor | None
 		webshop_store: DF.Link | None
 
+
 ORDER_STORE_FIELD = {
 	"fieldname": "webshop_store",
 	"fieldtype": "Link",

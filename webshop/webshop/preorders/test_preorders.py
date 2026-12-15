@@ -51,7 +51,9 @@ class TestPreorders(FrappeTestCase):
 		)
 		settings.save()
 		frappe.db.set_value(
-			"Website Item", website_item_of(ITEM), {"published": 1, "allow_preorder": 1, "preorder_available_on": EXPECTED}
+			"Website Item",
+			website_item_of(ITEM),
+			{"published": 1, "allow_preorder": 1, "preorder_available_on": EXPECTED},
 		)
 		frappe.local.shopping_cart_settings = None
 
