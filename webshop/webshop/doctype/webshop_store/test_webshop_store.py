@@ -9,11 +9,12 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
+
 import frappe
 from erpnext.selling.doctype.quotation.quotation import make_sales_order
 from frappe.tests.utils import FrappeTestCase
-from werkzeug.test import EnvironBuilder
-from werkzeug.wrappers import Request
 from webshop.patches.add_webshop_store_to_orders import execute as run_order_store_patch
 from webshop.tests import schema
 from webshop.webshop.doctype.webshop_settings.webshop_settings import get_shopping_cart_settings

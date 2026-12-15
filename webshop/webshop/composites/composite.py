@@ -255,7 +255,7 @@ def webshop_composite_group(doc: "CompositeDocument", row: "CompositeLine") -> G
 	amount = sum(flt(line.amount) for line in lines)
 	return Group(
 		composite_id=composite_id,
-		name=str(found and found["web_item_name"] or row.webshop_composite_item),
+		name=str((found and found["web_item_name"]) or row.webshop_composite_item),
 		route=cast("str | None", found["route"]) if found else None,
 		lines=lines,
 		qty=flt(lines[0].qty) / (flt(lines[0].webshop_composite_unit_qty) or 1),
