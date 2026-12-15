@@ -58,9 +58,10 @@ class TestProductOptions(FrappeTestCase):
 		make_option(ENGRAVING, "Text", label="Engraving", price_type="Percentage", price_modifier=10)
 		make_option(DELIVERY, "Date")
 		make_option(ARTWORK, "File", max_file_size_mb=1, allowed_file_types="pdf")
-		web_item = frappe.db.get_value("Website Item", {"item_code": ITEM}) or make_website_item(
-			frappe.get_cached_doc("Item", ITEM)
-		)[0]
+		web_item = (
+			frappe.db.get_value("Website Item", {"item_code": ITEM})
+			or make_website_item(frappe.get_cached_doc("Item", ITEM))[0]
+		)
 		doc = frappe.get_doc("Website Item", web_item)
 		doc.set("product_options", [{"option": name} for name in (COLOUR, ENGRAVING, DELIVERY, ARTWORK)])
 		doc.save()

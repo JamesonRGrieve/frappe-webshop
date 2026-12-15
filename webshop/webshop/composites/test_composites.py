@@ -34,9 +34,10 @@ def make_composite():
 			"is_stock_item": 0,
 		}
 		frappe.get_doc(item).insert()
-	name = frappe.db.get_value("Website Item", {"item_code": PC}) or make_website_item(
-		frappe.get_doc("Item", PC)
-	)[0]
+	name = (
+		frappe.db.get_value("Website Item", {"item_code": PC})
+		or make_website_item(frappe.get_doc("Item", PC))[0]
+	)
 	web_item = frappe.get_doc("Website Item", name)
 	web_item.set(
 		"composite_choices",

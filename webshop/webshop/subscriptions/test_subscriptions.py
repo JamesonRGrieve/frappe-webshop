@@ -44,9 +44,10 @@ def make_plans():
 			"subscription_plan": SUBSCRIPTION_PLAN,
 		}
 		frappe.get_doc(selling_plan).insert()
-	name = frappe.db.get_value("Website Item", {"item_code": ITEM}) or make_website_item(
-		frappe.get_doc("Item", ITEM)
-	)[0]
+	name = (
+		frappe.db.get_value("Website Item", {"item_code": ITEM})
+		or make_website_item(frappe.get_doc("Item", ITEM))[0]
+	)
 	web_item = frappe.get_doc("Website Item", name)
 	web_item.set("selling_plans", [{"selling_plan": SELLING_PLAN}])
 	web_item.save()

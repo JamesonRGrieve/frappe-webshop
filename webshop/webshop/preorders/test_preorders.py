@@ -45,9 +45,10 @@ class TestPreorders(FrappeTestCase):
 			}
 		)
 		settings.save()
-		name = frappe.db.get_value("Website Item", {"item_code": ITEM}) or make_website_item(
-			frappe.get_cached_doc("Item", ITEM)
-		)[0]
+		name = (
+			frappe.db.get_value("Website Item", {"item_code": ITEM})
+			or make_website_item(frappe.get_cached_doc("Item", ITEM))[0]
+		)
 		frappe.db.set_value(
 			"Website Item", name, {"published": 1, "allow_preorder": 1, "preorder_available_on": EXPECTED}
 		)
@@ -64,7 +65,9 @@ class TestPreorders(FrappeTestCase):
 			("Website Item", "preorder_available_on"),
 			*((doctype, "is_preorder") for doctype in LINE_DOCTYPES),
 		):
-			self.assertTrue(frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": fieldname}), doctype)
+			self.assertTrue(
+				frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": fieldname}), doctype
+			)
 
 	def test_out_of_stock_it_sells_as_a_pre_order(self):
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(0)):

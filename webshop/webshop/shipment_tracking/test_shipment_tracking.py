@@ -85,11 +85,14 @@ class TestShipmentTracking(FrappeTestCase):
 		self.assertNotIn("href", html)
 		self.assertIn("_T-AWB-42", html)
 		self.assertEqual(
-			frappe.render_template("webshop/templates/includes/order/shipments.html", {"shipments": []}).strip(),
+			frappe.render_template(
+				"webshop/templates/includes/order/shipments.html", {"shipments": []}
+			).strip(),
 			"",
 		)
 
 	def test_the_email_method_is_registered(self):
 		self.assertIn(
-			"webshop.webshop.shipment_tracking.tracking.webshop_shipments", frappe.get_hooks("jinja")["methods"]
+			"webshop.webshop.shipment_tracking.tracking.webshop_shipments",
+			frappe.get_hooks("jinja")["methods"],
 		)

@@ -402,7 +402,9 @@ def validate_pricing_rule(doc):
 		if flt(doc.get("maximum_discount_amount")) or any(
 			doc.get(field) for field in ITEM_LIMITS if field != "maximum_discounted_qty"
 		):
-			throw(_("A free-item rule is limited only by its discounted quantity: at most so many free units."))
+			throw(
+				_("A free-item rule is limited only by its discounted quantity: at most so many free units.")
+			)
 		doc.discounted_qty_order = None
 		return
 	if doc.rate_or_discount == "Rate":

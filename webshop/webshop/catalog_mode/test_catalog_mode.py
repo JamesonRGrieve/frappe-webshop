@@ -40,9 +40,10 @@ class TestCatalogMode(FrappeTestCase):
 			}
 		)
 		settings.save()
-		name = frappe.db.get_value("Website Item", {"item_code": ITEM}) or make_website_item(
-			frappe.get_cached_doc("Item", ITEM)
-		)[0]
+		name = (
+			frappe.db.get_value("Website Item", {"item_code": ITEM})
+			or make_website_item(frappe.get_cached_doc("Item", ITEM))[0]
+		)
 		frappe.db.set_value("Website Item", name, {"published": 1, "catalog_only": 1})
 		frappe.local.shopping_cart_settings = None
 
