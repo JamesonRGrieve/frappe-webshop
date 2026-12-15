@@ -189,9 +189,7 @@ def not_combined(kept: list[Applied]) -> list[Applied]:
 	return [entry for entry in kept if cint(entry[0].priority) < max(stops)]
 
 
-def refuse_code(
-	rule: LimitedPricingRule, doc: SellingDocument, reason: str, error: type[Exception]
-) -> None:
+def refuse_code(rule: LimitedPricingRule, doc: SellingDocument, reason: str, error: type[Exception]) -> None:
 	"""A coupon code's rule ``doc`` doesn't meet the conditions of refuses the code."""
 	if rule.coupon_code_based:
 		frappe.throw(
