@@ -2,6 +2,8 @@
 # For license information, please see license.txt
 
 import unittest
+from collections.abc import Callable
+from typing import cast
 
 import frappe
 
@@ -255,22 +257,24 @@ class TestProductDataEngine(unittest.TestCase):
 
 	def test_guest_catalogue_raises_no_message(self):  # fork (guest catalogue)
 		"A signed-out visitor's priced catalogue shows no message and makes no Customer for Guest."
-		from webshop.webshop.api import get_product_filter_data
-
+		products = cast(
+			"Callable[..., dict[str, object]]", frappe.get_attr("webshop.webshop.api.get_product_filter_data")
+		)
 		settings = frappe.get_doc("Webshop Settings", "Webshop Settings")
 		shown = {field: settings.get(field) for field in ("show_price", "hide_price_for_guest")}
-		self.addCleanup(setattr, frappe.local, "shopping_cart_settings", None)
-		self.addCleanup(setup_webshop_settings, shown)
 		setup_webshop_settings({"show_price": 1, "hide_price_for_guest": 0})
 		frappe.local.shopping_cart_settings = None
 		frappe.set_user("Guest")
-		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.local.message_log = []
-
-		result = get_product_filter_data(query_args={"start": 0})
+		try:
+			result = products(query_args={"start": 0})
+		finally:
+			frappe.set_user("Administrator")
+			setup_webshop_settings(shown)
+			frappe.local.shopping_cart_settings = None
 
 		self.assertTrue(result.get("items"))
-		self.assertEqual(frappe.local.message_log, [])
+		self.assertEqual(frappe.message_log, [])
 		self.assertFalse(frappe.db.exists("Portal User", {"user": "Guest"}))
 
 	def test_product_list_with_variants(self):
