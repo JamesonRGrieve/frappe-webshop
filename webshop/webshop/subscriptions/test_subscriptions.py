@@ -316,6 +316,11 @@ class TestSubscriptions(FrappeTestCase):
 		mock.submit.side_effect = None
 		self.assertIsNone(plans.submit_note(note))
 
+	def test_short_lines_counts_only_stock_lines(self):
+		service = MagicMock(item_code=make_service(), warehouse=None, stock_qty=1, qty=1)
+		note = cast("DeliveryNote", MagicMock(items=[service]))
+		self.assertEqual(plans.short_lines(note), [], "a service line is never short")
+
 	def test_a_plan_line_with_options_adds_their_surcharge(self):
 		quotation = cart_quotation()
 		plan_lines(quotation)[0].set(LINE_PLAN, SELLING_PLAN)
