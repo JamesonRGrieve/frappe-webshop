@@ -47,7 +47,7 @@ def refusal(cart: "Quotation") -> str | None:
 	return None
 
 
-def refuse_items(doc: "Quotation", method: str | None = None) -> None:
+def refuse_items(doc: "Quotation", _method: str | None = None) -> None:
 	"""Quotation ``validate``: a cart holding an item some app refuses isn't saved or ordered."""
 	if doc.order_type != "Shopping Cart":
 		return
