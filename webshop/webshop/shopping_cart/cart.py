@@ -577,6 +577,8 @@ def set_taxes(quotation, cart_settings):
 def get_party(user=None):
 	if not user:
 		user = frappe.session.user
+	if user == "Guest":  # fork (guest catalogue): no party, so a signed-out visitor never makes a Customer
+		return frappe._dict()
 
 	contact_name = get_contact_name(user)
 	party = None
