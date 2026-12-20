@@ -96,7 +96,7 @@ LINE_FIELDS = [
 ]
 
 
-def add_product_option_fields():
+def add_product_option_fields() -> None:
 	"""Website Item's Product Options and the selling lines' option fields (install + patch; idempotent)."""
 	create_custom_fields(
 		{"Website Item": WEBSITE_ITEM_FIELDS, **{doctype: LINE_FIELDS for doctype in LINE_DOCTYPES}},

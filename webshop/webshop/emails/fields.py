@@ -32,6 +32,6 @@ SETTINGS_FIELDS = [
 ]
 
 
-def add_email_template_fields():
+def add_email_template_fields() -> None:
 	"""Webshop Settings' Email Template choices (install + patch; idempotent)."""
 	create_custom_fields({"Webshop Settings": SETTINGS_FIELDS}, update=True)

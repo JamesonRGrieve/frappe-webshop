@@ -18,6 +18,6 @@ WEBSITE_ITEM_FIELDS = [
 ]
 
 
-def add_catalog_mode_fields():
+def add_catalog_mode_fields() -> None:
 	"""Website Item's Catalog Only check (install + patch; idempotent)."""
 	create_custom_fields({"Website Item": WEBSITE_ITEM_FIELDS}, update=True)

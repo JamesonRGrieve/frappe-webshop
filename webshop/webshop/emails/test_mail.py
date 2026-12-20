@@ -22,7 +22,7 @@ from webshop.webshop.emails.fields import (
 if TYPE_CHECKING:
 	from erpnext.selling.doctype.sales_order.sales_order import SalesOrder
 
-test_dependencies = ["Item", "Customer"]
+test_dependencies: list[str] = ["Item", "Customer"]
 
 LANGUAGE = "fr"
 SUBJECT = "Your order {0}"
@@ -31,14 +31,14 @@ EMAIL = "_test_order_mail@example.com"
 
 
 class TestMail(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		run_email_templates_patch()
 		translation = {"language": LANGUAGE, "source_text": SUBJECT, "translated_text": TRANSLATED}
 		frappe.get_doc({"doctype": "Translation", **translation}).insert()
 		clear_cache()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.local.flags.pop("public_site_language", None)
 		frappe.db.rollback()
 		clear_cache()
@@ -55,13 +55,13 @@ class TestMail(FrappeTestCase):
 			mail.send_order_confirmation(order)
 		return sendmail
 
-	def test_the_fixtures_and_settings(self):
+	def test_the_fixtures_and_settings(self) -> None:
 		for name in (ABANDONED_CART_TEMPLATE, ORDER_CONFIRMATION_TEMPLATE):
 			self.assertTrue(frappe.db.exists("Email Template", name), name)
 		meta = frappe.get_meta("Webshop Settings")
 		self.assertTrue(meta.has_field(ABANDONED_CART_FIELD) and meta.has_field(ORDER_CONFIRMATION_FIELD))
 
-	def test_a_template_renders_in_the_language(self):
+	def test_a_template_renders_in_the_language(self) -> None:
 		order = self.order()
 		context: dict[str, object] = {"doc": order, "store_name": "Shop", "order_url": "/orders/x"}
 		subject, message = mail.render(ORDER_CONFIRMATION_TEMPLATE, context, LANGUAGE)
@@ -70,7 +70,7 @@ class TestMail(FrappeTestCase):
 		subject, _message = mail.render(ORDER_CONFIRMATION_TEMPLATE, context, None)
 		self.assertEqual(subject, SUBJECT.format(order.name), "no language: the site's")
 
-	def test_the_language_of_the_request(self):
+	def test_the_language_of_the_request(self) -> None:
 		self.assertIsNone(mail.request_language(), "no flag and no request")
 		request = MagicMock()
 		request.cookies = {mail.LANGUAGE_COOKIE: "de"}
@@ -83,7 +83,7 @@ class TestMail(FrappeTestCase):
 		mail.remember_language(cart)
 		self.assertIsNone(cart.get("language"), "only a language the site has")
 
-	def test_a_cart_keeps_its_language(self):
+	def test_a_cart_keeps_its_language(self) -> None:
 		cart = frappe.get_doc({"doctype": "Quotation", "order_type": "Shopping Cart"})
 		mail.remember_language(cart)
 		self.assertIsNone(cart.get("language"), "no Public Site language: unchanged")
@@ -94,7 +94,7 @@ class TestMail(FrappeTestCase):
 		mail.remember_language(quote)
 		self.assertIsNone(quote.get("language"), "a desk quotation is left alone")
 
-	def test_the_order_confirmation(self):
+	def test_the_order_confirmation(self) -> None:
 		order = self.order(order_type="Shopping Cart", contact_email=EMAIL, language=LANGUAGE)
 		self.send(order).assert_not_called()  # no template chosen
 		frappe.db.set_single_value("Webshop Settings", ORDER_CONFIRMATION_FIELD, ORDER_CONFIRMATION_TEMPLATE)
@@ -108,5 +108,5 @@ class TestMail(FrappeTestCase):
 		self.send(self.order(contact_email=EMAIL)).assert_not_called()  # not a shop order
 		self.send(self.order(order_type="Shopping Cart")).assert_not_called()  # no address
 
-	def test_the_store_name(self):
+	def test_the_store_name(self) -> None:
 		self.assertEqual(mail.store_name("_Test No Such Store"), mail.store_name(None))

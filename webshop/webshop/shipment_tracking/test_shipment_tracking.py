@@ -44,18 +44,18 @@ def section(shipments: list[dict[str, str | None]]) -> str:
 
 
 class TestShipmentTracking(FrappeTestCase):
-	def test_a_delivery_note_is_its_own(self):
+	def test_a_delivery_note_is_its_own(self) -> None:
 		self.assertEqual(document_delivery_notes("Delivery Note", "_T-DN-1"), ["_T-DN-1"])
 		self.assertEqual(document_delivery_notes("Quotation", "_T-QTN-1"), [])
 		self.assertEqual(order_delivery_notes([]), [])
 
-	def test_an_orders_delivery_notes(self):
+	def test_an_orders_delivery_notes(self) -> None:
 		get_all = database(Delivery_Note_Item=["_T-DN-1"])
 		with patch.object(tracking.frappe, "get_all", side_effect=get_all) as rows:
 			self.assertEqual(document_delivery_notes("Sales Order", "_T-SO-1"), ["_T-DN-1"])
 		self.assertEqual(rows.call_args.kwargs["filters"]["against_sales_order"], ["in", ["_T-SO-1"]])
 
-	def test_an_invoices_delivery_notes_billed_or_of_its_orders(self):
+	def test_an_invoices_delivery_notes_billed_or_of_its_orders(self) -> None:
 		lines: list[object] = [
 			{"sales_order": "_T-SO-1", "delivery_note": None},
 			{"sales_order": None, "delivery_note": "_T-DN-2"},
@@ -64,7 +64,7 @@ class TestShipmentTracking(FrappeTestCase):
 		with patch.object(tracking.frappe, "get_all", side_effect=get_all):
 			self.assertEqual(document_delivery_notes("Sales Invoice", "_T-SINV-1"), ["_T-DN-1", "_T-DN-2"])
 
-	def test_the_shipments_carrying_them(self):
+	def test_the_shipments_carrying_them(self) -> None:
 		get_all = database(
 			Delivery_Note_Item=["_T-DN-1"], Shipment_Delivery_Note=["_T-SHIP-1"], Shipment=[SHIPMENT]
 		)
@@ -75,11 +75,11 @@ class TestShipmentTracking(FrappeTestCase):
 			self.assertEqual(document_shipments("Sales Order", "_T-SO-1"), [], "no shipment yet")
 		self.assertEqual(document_shipments("Quotation", "_T-QTN-1"), [], "nothing delivered")
 
-	def test_against_the_real_tables(self):
+	def test_against_the_real_tables(self) -> None:
 		self.assertEqual(document_shipments("Sales Order", "_T-SO-NONE"), [])
 		self.assertEqual(document_shipments("Sales Invoice", "_T-SINV-NONE"), [])
 
-	def test_the_order_page_section(self):
+	def test_the_order_page_section(self) -> None:
 		html = section([SHIPMENT])
 		self.assertIn('href="https://track.example.com/_T-AWB-42"', html)
 		self.assertIn("_T-AWB-42", html)
@@ -90,7 +90,7 @@ class TestShipmentTracking(FrappeTestCase):
 		self.assertIn("_T-AWB-42", html)
 		self.assertEqual(section([]).strip(), "")
 
-	def test_the_email_method_is_registered(self):
+	def test_the_email_method_is_registered(self) -> None:
 		self.assertIn(
 			"webshop.webshop.shipment_tracking.tracking.webshop_shipments",
 			cast("dict[str, list[str]]", frappe.get_hooks("jinja"))["methods"],

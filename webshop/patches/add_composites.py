@@ -5,5 +5,5 @@ existing sites. Idempotent."""
 from webshop.webshop.composites.fields import add_composite_fields
 
 
-def execute():
+def execute() -> None:
 	add_composite_fields()

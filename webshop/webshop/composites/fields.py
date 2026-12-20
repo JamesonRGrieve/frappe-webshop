@@ -100,7 +100,7 @@ def is_upstream_line(row: "Document") -> bool:
 	return not row.get(COMPOSITE_ID) and row.get(OPTIONS) in (None, "", "[]")
 
 
-def add_composite_fields():
+def add_composite_fields() -> None:
 	"""Website Item's composite choices and the selling lines' composite group (install + patch; idempotent)."""
 	create_custom_fields(
 		{"Website Item": WEBSITE_ITEM_FIELDS, **{doctype: LINE_FIELDS for doctype in LINE_DOCTYPES}},

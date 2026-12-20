@@ -17,7 +17,7 @@ from webshop.webshop.shopping_cart.product_info import get_product_info_for_webs
 if TYPE_CHECKING:
 	from frappe.model.document import Document
 
-test_dependencies = ["Item", "Price List", "Customer Group"]
+test_dependencies: list[str] = ["Item", "Price List", "Customer Group"]
 
 ITEM = "_Test Item"
 
@@ -34,7 +34,7 @@ def doc_events() -> dict[str, dict[str, list[str]]]:
 
 
 class TestCatalogMode(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		run_catalog_mode_patch()
 		settings = frappe.get_doc("Webshop Settings")
@@ -53,42 +53,42 @@ class TestCatalogMode(FrappeTestCase):
 		frappe.db.set_value("Website Item", website_item_of(ITEM), {"published": 1, "catalog_only": 1})
 		frappe.local.shopping_cart_settings = None
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 		frappe.local.shopping_cart_settings = None
 		frappe.clear_document_cache("Webshop Settings", "Webshop Settings")
 
-	def test_the_patch_adds_the_field(self):
+	def test_the_patch_adds_the_field(self) -> None:
 		self.assertTrue(frappe.db.exists("Custom Field", {"dt": "Website Item", "fieldname": "catalog_only"}))
 
-	def test_a_catalog_only_item_is_marked(self):
+	def test_a_catalog_only_item_is_marked(self) -> None:
 		self.assertTrue(is_catalog_only(ITEM))
 		self.assertEqual(mark_catalog_only({}, ITEM), {"catalog_only": True})
 		frappe.db.set_value("Website Item", {"item_code": ITEM}, "catalog_only", 0)
 		self.assertFalse(is_catalog_only(ITEM))
 		self.assertFalse(is_catalog_only(None))
 
-	def test_a_variant_without_its_own_website_item_follows_its_template(self):
+	def test_a_variant_without_its_own_website_item_follows_its_template(self) -> None:
 		with patch.object(catalog.frappe, "get_cached_value", return_value=ITEM):
 			self.assertTrue(is_catalog_only("_Test Catalog Variant"))
 		with patch.object(catalog.frappe, "get_cached_value", return_value=None):
 			self.assertFalse(is_catalog_only("_Test Catalog Variant"))
 
-	def test_the_product_page_and_cards_are_told(self):
+	def test_the_product_page_and_cards_are_told(self) -> None:
 		info: Any = get_product_info_for_website(ITEM, skip_quotation_creation=True)
 		self.assertTrue(info.product_info["catalog_only"])
 		card = frappe._dict(item_code=ITEM, route="test-item")
 		ProductQuery().add_display_details([card], [], [])
 		self.assertTrue(card.catalog_only)
 
-	def test_the_cart_refuses_it(self):
+	def test_the_cart_refuses_it(self) -> None:
 		with self.assertRaisesRegex(frappe.ValidationError, "can't be ordered online"):
 			refuse_catalog_items(cart_quotation(ITEM))
 		refuse_catalog_items(cart_quotation(ITEM, order_type="Sales"))
 		frappe.db.set_value("Website Item", {"item_code": ITEM}, "catalog_only", 0)
 		refuse_catalog_items(cart_quotation(ITEM))
 
-	def test_the_hook_is_registered(self):
+	def test_the_hook_is_registered(self) -> None:
 		self.assertIn(
 			"webshop.webshop.catalog_mode.catalog.refuse_catalog_items",
 			doc_events()["Quotation"]["validate"],

@@ -101,7 +101,7 @@ SUBSCRIPTION_FIELDS = [
 ]
 
 
-def add_subscription_fields():
+def add_subscription_fields() -> None:
 	"""Website Item's selling plans, the lines' plan and Subscription, the Subscription's order (install + patch)."""
 	fields = {doctype: list(LINE_FIELDS) for doctype in LINE_DOCTYPES}
 	fields["Sales Order Item"] += ORDER_LINE_FIELDS

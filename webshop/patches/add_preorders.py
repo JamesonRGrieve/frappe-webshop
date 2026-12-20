@@ -5,5 +5,5 @@ Idempotent."""
 from webshop.webshop.preorders.fields import add_preorder_fields
 
 
-def execute():
+def execute() -> None:
 	add_preorder_fields()

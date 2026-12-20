@@ -49,7 +49,7 @@ LINE_FIELDS = [
 ]
 
 
-def add_preorder_fields():
+def add_preorder_fields() -> None:
 	"""Website Item's pre-order settings and the selling lines' pre-order flag (install + patch; idempotent)."""
 	create_custom_fields(
 		{"Website Item": WEBSITE_ITEM_FIELDS, **{doctype: LINE_FIELDS for doctype in LINE_DOCTYPES}},

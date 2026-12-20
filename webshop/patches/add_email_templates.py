@@ -4,5 +4,5 @@
 from webshop.webshop.emails.fields import add_email_template_fields
 
 
-def execute():
+def execute() -> None:
 	add_email_template_fields()

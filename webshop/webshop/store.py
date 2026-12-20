@@ -181,7 +181,7 @@ def sells_in_store(web_item: "str | Document", store: str | None) -> bool:
 	)
 
 
-def is_multi_store():
+def is_multi_store() -> bool:
 	"""True once any store exists — store-scoped pages then must not be served from a
 	path-keyed HTML cache shared across hosts."""
 	return bool(frappe.db.exists("Webshop Store", {"enabled": 1}))
@@ -237,7 +237,7 @@ def get_document_store_settings(settings: "Document", doctype: str, name: str | 
 	return overlay_store(settings, store)
 
 
-def add_order_store_fields():
+def add_order_store_fields() -> None:
 	"""The ``webshop_store`` link on Quotation and Sales Order (install + patch)."""
 	create_custom_fields({doctype: [ORDER_STORE_FIELD] for doctype in ORDER_DOCTYPES})
 
@@ -251,7 +251,7 @@ def coupon_store_filters(store: str | None) -> list[list[str]]:
 	return or_filters
 
 
-def scope_coupon_codes_to_stores():
+def scope_coupon_codes_to_stores() -> None:
 	"""Make coupon codes unique per store instead of site-wide (install + patch; idempotent).
 
 	Adds the ``webshop_store`` link on Coupon Code, overrides ERPNext's ``unique`` on

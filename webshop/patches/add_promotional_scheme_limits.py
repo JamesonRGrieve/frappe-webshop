@@ -5,5 +5,5 @@ sites. Idempotent."""
 from webshop.webshop.discounts.fields import add_discount_limit_fields
 
 
-def execute():
+def execute() -> None:
 	add_discount_limit_fields()

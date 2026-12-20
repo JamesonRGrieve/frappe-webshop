@@ -89,25 +89,25 @@ def picked(day: str) -> str:
 
 
 class TestLinePickers(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.cart: Quotation = cast("Quotation", make_quotation(qty=1, do_not_save=True))
 		self.cart.insert()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
 	def lines(self) -> list[tuple[str, str, float]]:
 		return [(row.item_code, str(row.get(FIELD) or ""), row.qty) for row in lines_of(self.cart)]
 
-	def test_the_hooks_pickers_in_order(self):
+	def test_the_hooks_pickers_in_order(self) -> None:
 		paths = [f"{__name__}.date_picker", f"{__name__}.no_picker", f"{__name__}.date_picker"]
 		with patch.object(pickers.frappe, "get_hooks", return_value=paths):
 			self.assertEqual(pickers.webshop_line_pickers(ITEM), [DATE, DATE])
 			self.assertEqual(pickers.webshop_line_pickers("_Test Item 2"), [])
 
-	def test_the_picks_accepted(self):
+	def test_the_picks_accepted(self) -> None:
 		with patch.object(pickers, "webshop_line_pickers", return_value=[DATE]):
 			self.assertEqual(pickers.picked_values(ITEM, picked("D1"), 1), {FIELD: "D1"})
 			self.assertEqual(pickers.picked_values(ITEM, {FIELD: "D2"}, 2), {FIELD: "D2"})
@@ -119,7 +119,7 @@ class TestLinePickers(FrappeTestCase):
 		with patch.object(pickers, "webshop_line_pickers", return_value=[]):
 			self.assertEqual(pickers.picked_values(ITEM, None, 1), {}, "no pickers: upstream's cart")
 
-	def test_a_cart_line_per_pick(self):
+	def test_a_cart_line_per_pick(self) -> None:
 		with picking(self.cart), MultipleItems(1):
 			self.assertEqual(cart.update_cart(ITEM, 1, line_fields=picked("D1")), {"name": self.cart.name})
 			cart.update_cart(ITEM, 2, line_fields=picked("D2"))
@@ -139,14 +139,14 @@ class TestLinePickers(FrappeTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				cart.update_cart(ITEM, 1)  # the date is required
 
-	def test_a_second_pick_needs_the_selling_setting(self):
+	def test_a_second_pick_needs_the_selling_setting(self) -> None:
 		with picking(self.cart), MultipleItems(0):
 			with self.assertRaises(frappe.ValidationError) as refused:
 				cart.update_cart(ITEM, 1, line_fields=picked("D1"))
 			self.assertIn("Selling Settings", str(refused.exception))
 			pickers.refuse_second_pick(lines_of(self.cart), ITEM, {})  # no picks: upstream's own check
 
-	def test_the_options_add_takes_the_picks(self):
+	def test_the_options_add_takes_the_picks(self) -> None:
 		with picking(self.cart), MultipleItems(1):
 			options.add_to_cart_with_options(ITEM, 1, {}, picked("D1"))
 			options.add_to_cart_with_options(ITEM, 2, {}, picked("D1"))

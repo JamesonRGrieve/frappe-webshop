@@ -72,6 +72,6 @@ QUOTATION_FIELDS = [
 ]
 
 
-def add_abandoned_cart_fields():
+def add_abandoned_cart_fields() -> None:
 	"""Webshop Settings' marketing fields and Quotation's reminder mark (install + patch; idempotent)."""
 	create_custom_fields({"Webshop Settings": SETTINGS_FIELDS, "Quotation": QUOTATION_FIELDS}, update=True)

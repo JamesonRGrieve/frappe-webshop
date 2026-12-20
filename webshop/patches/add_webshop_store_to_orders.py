@@ -4,5 +4,5 @@
 from webshop.webshop.store import add_order_store_fields
 
 
-def execute():
+def execute() -> None:
 	add_order_store_fields()

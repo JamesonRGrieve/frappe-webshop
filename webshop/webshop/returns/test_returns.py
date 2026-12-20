@@ -93,23 +93,23 @@ def stock() -> float:
 
 
 class TestReturns(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 		frappe.local.response.pop("type", None)
 		frappe.local.response.pop("location", None)
 
-	def test_only_delivered_goods_can_be_returned(self):
+	def test_only_delivered_goods_can_be_returned(self) -> None:
 		so = order()
 		self.assertEqual(returns.returnable_lines(str(so.name)), [])
 		deliver(so, 4)
 		(line,) = returns.returnable_lines(str(so.name))
 		self.assertEqual((line.name, line.returnable), (so.items[0].name, 4))
 
-	def test_requests_take_from_what_is_left(self):
+	def test_requests_take_from_what_is_left(self) -> None:
 		so = order()
 		deliver(so)
 		first = request(so, 4)
@@ -120,11 +120,11 @@ class TestReturns(FrappeTestCase):
 		(line,) = returns.returnable_lines(str(so.name))
 		self.assertEqual(line.returnable, 10, "a rejected request asks nothing")
 
-	def test_a_draft_order_has_nothing_to_return(self):
+	def test_a_draft_order_has_nothing_to_return(self) -> None:
 		so: SalesOrder = make_sales_order(item_code=ITEM, qty=1, do_not_submit=True)
 		self.assertEqual(returns.returnable_lines(str(so.name)), [])
 
-	def test_lines_are_checked(self):
+	def test_lines_are_checked(self) -> None:
 		so = order()
 		deliver(so)
 		with self.assertRaises(frappe.ValidationError):
@@ -140,7 +140,7 @@ class TestReturns(FrappeTestCase):
 		doc = request(so, 3)
 		self.assertEqual((doc.items[0].item_code, doc.items[0].rate), (ITEM, 100))
 
-	def test_the_status_flow(self):
+	def test_the_status_flow(self) -> None:
 		so = order()
 		deliver(so)
 		with self.assertRaises(frappe.ValidationError):
@@ -156,7 +156,7 @@ class TestReturns(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError, msg="lines are fixed once approved"):
 			doc.save()
 
-	def test_received_restocks_and_refunded_credits(self):
+	def test_received_restocks_and_refunded_credits(self) -> None:
 		so = order()
 		dn = deliver(so)
 		si = invoice(dn)
@@ -177,7 +177,7 @@ class TestReturns(FrappeTestCase):
 		self.assertEqual(note.items[0].qty, -3)
 		self.assertEqual(stock(), before + 3, "the credit note doesn't move stock again")
 
-	def test_the_oldest_delivery_covers_the_return_alone(self):
+	def test_the_oldest_delivery_covers_the_return_alone(self) -> None:
 		so = order()
 		first = deliver(so, 4)
 		deliver(so, 6)
@@ -185,7 +185,7 @@ class TestReturns(FrappeTestCase):
 		(returned,) = (doc.return_delivery_notes or "").split("\n")
 		self.assertEqual(frappe.db.get_value("Delivery Note", returned, "return_against"), first.name)
 
-	def test_refunded_needs_an_invoice(self):
+	def test_refunded_needs_an_invoice(self) -> None:
 		so = order()
 		deliver(so)
 		doc = request(so, 1, "Received")
@@ -193,7 +193,7 @@ class TestReturns(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			doc.save()
 
-	def test_take_back_keeps_only_what_is_wanted(self):
+	def test_take_back_keeps_only_what_is_wanted(self) -> None:
 		row = FakeLine(so_detail="a", qty=-5, conversion_factor=2)
 		other = FakeLine(so_detail="b", qty=-5, conversion_factor=1)
 		ret = FakeReturn([row, other])
@@ -202,7 +202,7 @@ class TestReturns(FrappeTestCase):
 		self.assertEqual((ret.items, row.qty, row.stock_qty, wanted), ([row], -5, -10, {"a": 2}))
 		self.assertIsNone(returns.take_back(FakeReturn([other]), {"a": 1}))
 
-	def test_the_order_page_lists_requests(self):
+	def test_the_order_page_lists_requests(self) -> None:
 		so = order()
 		nothing = returns.Returns(requests=[], can_request=False)
 		self.assertEqual(returns.webshop_returns("Sales Invoice", "x"), nothing)
@@ -214,20 +214,20 @@ class TestReturns(FrappeTestCase):
 
 
 class TestPortal(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		if not frappe.db.exists("User", USER):
 			user = {"doctype": "User", "email": USER, "first_name": "Returns", "send_welcome_email": 0}
 			frappe.get_doc(user).insert()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 		frappe.local.response.pop("type", None)
 		frappe.local.response.pop("location", None)
 		frappe.local.flags.pop("redirect_location", None)
 
-	def test_only_the_owner_may_ask(self):
+	def test_only_the_owner_may_ask(self) -> None:
 		so = order()
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
@@ -239,7 +239,7 @@ class TestPortal(FrappeTestCase):
 			with self.assertRaises(frappe.PermissionError):
 				portal.own_order(str(so.name))
 
-	def test_the_customer_asks(self):
+	def test_the_customer_asks(self) -> None:
 		so = order()
 		deliver(so)
 		line = so.items[0].name
@@ -256,7 +256,7 @@ class TestPortal(FrappeTestCase):
 		)
 		self.assertEqual(frappe.local.response["location"], f"/orders/{so.name}")
 
-	def test_the_request_page(self):
+	def test_the_request_page(self) -> None:
 		get_context: Any = importlib.import_module("webshop.www.return-request.index").get_context
 		so = order()
 		deliver(so)

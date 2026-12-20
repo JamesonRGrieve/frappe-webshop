@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 	from frappe.model.document import Document
 	from webshop.webshop.product_options.fields import OptionLine, OptionsDocument
 
-test_dependencies = ["Item", "Price List", "Customer Group", "Customer"]
+test_dependencies: list[str] = ["Item", "Price List", "Customer Group", "Customer"]
 
 ITEM = "_Test Item"
 COLOUR = "_Test Option Colour"
@@ -116,7 +116,7 @@ def in_cart(cart: "Quotation") -> ExitStack:
 
 
 class TestProductOptions(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		run_product_options_patch()
 		colours = [{"value": "Red", "price_modifier": 10}, {"value": "Blue"}]
@@ -128,16 +128,16 @@ class TestProductOptions(FrappeTestCase):
 		doc.set("product_options", [{"option": name} for name in (COLOUR, ENGRAVING, DELIVERY, ARTWORK)])
 		doc.save()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def test_the_patch_adds_the_fields(self):
+	def test_the_patch_adds_the_fields(self) -> None:
 		self.assertTrue(frappe.get_meta("Website Item").has_field("product_options"))
 		for doctype in ("Quotation Item", "Sales Order Item", "Sales Invoice Item"):
 			self.assertTrue(frappe.get_meta(doctype).has_field(OPTIONS), doctype)
 
-	def test_a_product_offers_its_options(self):
+	def test_a_product_offers_its_options(self) -> None:
 		shown = options.webshop_product_options(ITEM)
 		self.assertEqual([o.name for o in shown], [COLOUR, ENGRAVING, DELIVERY, ARTWORK])
 		self.assertEqual((shown[0].required, [v.value for v in shown[0].values]), (1, ["Red", "Blue"]))
@@ -147,7 +147,7 @@ class TestProductOptions(FrappeTestCase):
 		self.assertEqual(len(variant), 4, "a variant: its template's")
 		self.assertEqual(options.offered_options("_Test No Such Item"), [])
 
-	def test_choices_are_checked(self):
+	def test_choices_are_checked(self) -> None:
 		choices = options.choose(ITEM, {COLOUR: "Red", ENGRAVING: " Hi ", DELIVERY: "2026-12-24"})
 		got = [(c["option"], c["value"], c["price_modifier"]) for c in choices]
 		self.assertEqual(got, [(COLOUR, "Red", 10), (ENGRAVING, "Hi", 10), (DELIVERY, "2026-12-24", 0)])
@@ -161,7 +161,7 @@ class TestProductOptions(FrappeTestCase):
 			with self.assertRaises(frappe.ValidationError, msg=str(chosen)):
 				options.choose(ITEM, chosen)
 
-	def test_files_are_the_customers_own_private_uploads(self):
+	def test_files_are_the_customers_own_private_uploads(self) -> None:
 		art = private_file()
 		choices = options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(art)})
 		self.assertEqual(choices[-1]["value"], file_url(art))
@@ -176,7 +176,7 @@ class TestProductOptions(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			options.choose(ITEM, {COLOUR: "Blue", ARTWORK: file_url(art)})
 
-	def test_prices_and_description(self):
+	def test_prices_and_description(self) -> None:
 		self.assertEqual(options.unit_modifier([FLAT, PERCENT], 200), 30)
 		described = options.describe("<p>Item</p>", [FLAT])
 		expected = '<p>Item</p><div class="webshop-options"><br>Gift: Hi</div>'
@@ -194,7 +194,7 @@ class TestProductOptions(FrappeTestCase):
 		self.assertEqual(options.line_choices(option_line("not json")), [])
 		self.assertEqual(options.line_choices(option_line('{"a": 1}')), [])
 
-	def test_the_line_is_priced_with_its_options_once(self):
+	def test_the_line_is_priced_with_its_options_once(self) -> None:
 		quotation = quotation_with([FLAT, PERCENT])
 		row = lines_of(quotation)[0]
 		priced = (row.price_list_rate, row.rate, row.get(OPTIONS_RATE), row.get(BASE_RATE))
@@ -208,7 +208,7 @@ class TestProductOptions(FrappeTestCase):
 		so.insert()
 		self.assertEqual((lines_of(so)[0].rate, lines_of(so)[0].get(OPTIONS_RATE)), (120, 20))
 
-	def test_a_rate_set_over_the_options_takes_them_again(self):
+	def test_a_rate_set_over_the_options_takes_them_again(self) -> None:
 		quotation = quotation_with([FLAT])
 		row = lines_of(quotation)[0]
 		row.price_list_rate = 50
@@ -221,7 +221,7 @@ class TestProductOptions(FrappeTestCase):
 		options.validate(quotation)
 		self.assertEqual((row.price_list_rate, row.rate), (50, 50), "options put back")
 
-	def test_a_cart_line_needs_its_required_options(self):
+	def test_a_cart_line_needs_its_required_options(self) -> None:
 		line = {"idx": 1, "item_code": ITEM, "item_name": ITEM}
 		cart = frappe.get_doc({"doctype": "Quotation", "order_type": "Shopping Cart", "items": [line]})
 		with self.assertRaises(frappe.ValidationError):
@@ -232,7 +232,7 @@ class TestProductOptions(FrappeTestCase):
 		selling = cast("OptionsDocument", cart)
 		return [(row.item_code, row.qty, row.webshop_options_rate or 0) for row in selling.items]
 
-	def test_add_to_cart_with_options(self):
+	def test_add_to_cart_with_options(self) -> None:
 		art = private_file()
 		cart = new_quotation(1)
 		lines_of(cart)[0].price_list_rate = 100
@@ -254,7 +254,7 @@ class TestProductOptions(FrappeTestCase):
 			options.add_to_cart_with_options(ITEM, 1, {COLOUR: "Blue"})
 			self.assertEqual(self.lines(cart), [(ITEM, 1, 0)], "the item's only line needs no setting")
 
-	def test_a_second_configuration_needs_the_selling_setting(self):
+	def test_a_second_configuration_needs_the_selling_setting(self) -> None:
 		cart = new_quotation(1)
 		lines_of(cart)[0].price_list_rate = 100
 		lines_of(cart)[0].set(OPTIONS, json.dumps(options.choose(ITEM, {COLOUR: "Red"})))
@@ -269,13 +269,13 @@ class TestProductOptions(FrappeTestCase):
 					options.add_to_cart_with_options(ITEM, 1, {COLOUR: "Blue"})
 		self.assertIn("Selling Settings", str(refused.exception), "the app's refusal, not ERPNext's")
 
-	def test_a_line_with_options_is_not_upstreams(self):
+	def test_a_line_with_options_is_not_upstreams(self) -> None:
 		self.assertFalse(is_upstream_line(cast("Document", option_line(json.dumps([FLAT])))))
 		for plain in (None, "", "[]"):
 			row = frappe.get_doc({"doctype": "Quotation Item", OPTIONS: plain})
 			self.assertTrue(is_upstream_line(row), repr(plain))
 
-	def test_the_cart_row_changes_and_removes_its_line(self):
+	def test_the_cart_row_changes_and_removes_its_line(self) -> None:
 		cart = new_quotation(1)
 		lines_of(cart)[0].price_list_rate = 100
 		chosen = options.choose(ITEM, {COLOUR: "Red", ENGRAVING: "<b>Hi</b>"})
@@ -294,7 +294,7 @@ class TestProductOptions(FrappeTestCase):
 			self.assertEqual(options.update_option_line(line, 0), {"name": None})
 		self.assertFalse(frappe.db.exists("Quotation", cart.name), "an emptied cart is deleted")
 
-	def test_removing_one_line_keeps_the_others(self):
+	def test_removing_one_line_keeps_the_others(self) -> None:
 		cart = new_quotation(1)
 		lines_of(cart)[0].price_list_rate = 100
 		with MultipleItems(1):

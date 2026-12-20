@@ -5,5 +5,5 @@ Subscription and the Subscription's order on existing sites. Idempotent."""
 from webshop.webshop.subscriptions.fields import add_subscription_fields
 
 
-def execute():
+def execute() -> None:
 	add_subscription_fields()

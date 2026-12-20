@@ -27,7 +27,7 @@ TRANSLATION = "_Test Lampe"
 
 
 class TestTranslations(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.language = frappe.local.lang
 		translation = {"language": LANGUAGE, "source_text": SOURCE, "translated_text": TRANSLATION}
@@ -35,12 +35,12 @@ class TestTranslations(FrappeTestCase):
 		clear_cache()
 		frappe.local.lang = LANGUAGE
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.local.lang = self.language
 		frappe.db.rollback()
 		clear_cache()
 
-	def test_a_rows_text_is_translated(self):
+	def test_a_rows_text_is_translated(self) -> None:
 		rows = [{"web_item_name": SOURCE, "short_description": "untranslated", "item_code": SOURCE}]
 		text.translate_rows(rows)
 		row = rows[0]
@@ -49,7 +49,7 @@ class TestTranslations(FrappeTestCase):
 		self.assertIsNone(text.translated(None))
 		self.assertEqual(text.translated("  "), "  ")
 
-	def test_a_documents_text_is_translated(self):
+	def test_a_documents_text_is_translated(self) -> None:
 		doc = frappe.get_doc({"doctype": "Item Group", "item_group_name": SOURCE})
 		context = {"title": SOURCE}
 		text.translate_category(doc, context)
@@ -57,7 +57,7 @@ class TestTranslations(FrappeTestCase):
 			(doc.get("item_group_name"), context["item_group_name"], context["title"]), (TRANSLATION,) * 3
 		)
 
-	def test_the_language_price_list_replaces_the_stores(self):
+	def test_the_language_price_list_replaces_the_stores(self) -> None:
 		settings = settings_with("Standard Selling")
 		with (
 			patch.object(store.frappe, "get_hooks", return_value=["resolver"]),
@@ -71,7 +71,7 @@ class TestTranslations(FrappeTestCase):
 			self.assertEqual(store.language_price_list(settings).price_list, "_Test Price List France")
 		self.assertEqual(store.language_price_list(settings_with("A")).price_list, "A")
 
-	def test_the_variant_selectors_labels(self):
+	def test_the_variant_selectors_labels(self) -> None:
 		attribute: dict[str, object] = {"attribute": SOURCE, "values": [SOURCE, "_Test Untranslated"]}
 		text.translate_attribute(attribute)
 		self.assertEqual(attribute["label"], TRANSLATION)

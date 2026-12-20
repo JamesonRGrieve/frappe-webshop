@@ -23,7 +23,7 @@ from webshop.webshop.store import sells_in_store, store_website_items
 if TYPE_CHECKING:
 	from webshop.webshop.doctype.website_item.website_item import WebsiteItem
 
-test_dependencies = ["Price List", "Customer Group", "Currency Exchange", "Item"]
+test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchange", "Item"]
 
 HUB = "_Test Multi Store Hub"
 OUTLET = "_Test Multi Store Outlet"
@@ -56,7 +56,7 @@ class on_store:
 
 
 class TestWebsiteItemStores(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		settings = frappe.get_doc("Webshop Settings")
 		settings.update(
@@ -89,13 +89,13 @@ class TestWebsiteItemStores(FrappeTestCase):
 		self.web_item.save()
 		self.web_item_name = str(self.web_item.name)
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 		frappe.local.shopping_cart_settings = None
 		frappe.clear_document_cache("Webshop Settings", "Webshop Settings")
 
-	def test_a_store_sells_its_own_items_and_those_listing_it(self):
+	def test_a_store_sells_its_own_items_and_those_listing_it(self) -> None:
 		self.assertIn(self.web_item_name, store_website_items(HUB))
 		self.assertIn(self.web_item_name, store_website_items(OUTLET))
 		self.assertNotIn(self.web_item_name, store_website_items(OTHER))
@@ -104,7 +104,7 @@ class TestWebsiteItemStores(FrappeTestCase):
 				self.assertEqual(sells_in_store(self.web_item_name, store), expected)
 				self.assertEqual(sells_in_store(self.web_item, store), expected)
 
-	def test_the_listing_query_shows_it_in_each_of_its_stores_only(self):
+	def test_the_listing_query_shows_it_in_each_of_its_stores_only(self) -> None:
 		from webshop.webshop.product_data_engine.query import ProductQuery
 
 		def listed(store: str) -> list[str]:
@@ -116,7 +116,7 @@ class TestWebsiteItemStores(FrappeTestCase):
 		self.assertIn(ITEM, listed(OUTLET))
 		self.assertNotIn(ITEM, listed(OTHER))
 
-	def test_sql_search_finds_it_in_each_of_its_stores_only(self):
+	def test_sql_search_finds_it_in_each_of_its_stores_only(self) -> None:
 		from webshop.templates.pages.product_search import get_product_data
 
 		item_name = frappe.db.get_value("Website Item", self.web_item_name, "item_name")
@@ -129,12 +129,12 @@ class TestWebsiteItemStores(FrappeTestCase):
 		self.assertIn(ITEM, found(OUTLET))
 		self.assertNotIn(ITEM, found(OTHER))
 
-	def test_another_store_does_not_serve_its_page(self):
+	def test_another_store_does_not_serve_its_page(self) -> None:
 		page_context: Any = frappe._dict()
 		with on_store(OTHER), self.assertRaises(frappe.PageDoesNotExistError):
 			self.web_item.get_context(page_context)
 
-	def test_a_further_store_s_cart_takes_it_and_an_unrelated_store_s_refuses_it(self):
+	def test_a_further_store_s_cart_takes_it_and_an_unrelated_store_s_refuses_it(self) -> None:
 		if not frappe.db.exists("User", CART_USER):
 			frappe.get_doc(
 				{

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 	from frappe.model.document import Document
 	from webshop.webshop.composites.fields import CompositeDocument, CompositeLine
 
-test_dependencies = ["Item", "Price List", "Customer Group", "Customer"]
+test_dependencies: list[str] = ["Item", "Price List", "Customer Group", "Customer"]
 
 PC = "_Test Composite PC"
 BASE = "_Test Item"
@@ -62,7 +62,7 @@ def draft_cart(lines: list[dict[str, object]] | None = None) -> "Quotation":
 
 
 class TestComposites(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		# A part may also be in the cart on its own line, or in another composite: the same item on several lines.
 		self.enterContext(change_settings("Selling Settings", {"allow_multiple_items": 1}))
@@ -79,7 +79,7 @@ class TestComposites(FrappeTestCase):
 		for patcher in self.patches:
 			patcher.start()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		for patcher in self.patches:
 			patcher.stop()
 		frappe.db.rollback()
@@ -92,18 +92,18 @@ class TestComposites(FrappeTestCase):
 		rows = [row for row in self.cart.items if row.get(COMPOSITE_ID) == composite_id]
 		return sorted((str(row.item_code), row.qty) for row in rows)
 
-	def test_the_patch_adds_the_fields(self):
+	def test_the_patch_adds_the_fields(self) -> None:
 		self.assertTrue(frappe.get_meta("Website Item").has_field("composite_choices"))
 		self.assertTrue(frappe.get_meta("Sales Order Item").has_field(COMPOSITE_ID))
 
-	def test_the_slots(self):
+	def test_the_slots(self) -> None:
 		slots = composite.webshop_composite_slots(PC)
 		shape = [(s.slot, s.required, len(s.choices)) for s in slots]
 		self.assertEqual(shape, [("Base", True, 2), ("Extra", False, 1)])
 		self.assertEqual(slots[1].choices[0].qty, 2)
 		self.assertEqual(composite.webshop_composite_slots(BASE), [])
 
-	def test_picks_are_checked(self):
+	def test_picks_are_checked(self) -> None:
 		for chosen in ({"Extra": EXTRA}, {"Base": BASE, "Lid": EXTRA}, {"Base": PC}):
 			with self.assertRaises(frappe.ValidationError, msg=str(chosen)):
 				composite.pick(self.web_item_name, chosen)
@@ -111,7 +111,7 @@ class TestComposites(FrappeTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				composite.pick(self.web_item_name, {})
 
-	def test_a_repeated_part_needs_the_selling_setting(self):
+	def test_a_repeated_part_needs_the_selling_setting(self) -> None:
 		with change_settings("Selling Settings", {"allow_multiple_items": 0}):
 			composite_id = self.add(choices={"Base": BASE})
 			self.assertEqual(self.lines(composite_id), [(BASE, 1)], "no part repeats the cart's own line")
@@ -119,7 +119,7 @@ class TestComposites(FrappeTestCase):
 				self.add()
 		self.assertIn("is already in the cart", str(refused.exception), "the app's refusal, not ERPNext's")
 
-	def test_each_part_is_its_own_line(self):
+	def test_each_part_is_its_own_line(self) -> None:
 		composite_id = self.add(qty=2)
 		self.assertEqual(self.lines(composite_id), [(BASE, 2), (EXTRA, 4)])
 		row = self.cart.items[-1]
@@ -130,7 +130,7 @@ class TestComposites(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			composite.add_composite_to_cart(PC, "[1]")
 
-	def test_the_composite_quantity_and_removal(self):
+	def test_the_composite_quantity_and_removal(self) -> None:
 		composite_id = self.add()
 		composite.update_composite(composite_id, 3)
 		self.assertEqual(self.lines(composite_id), [(BASE, 3), (EXTRA, 6)])
@@ -139,14 +139,14 @@ class TestComposites(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			composite.update_composite(composite_id, 1)
 
-	def test_removing_the_last_composite_deletes_the_cart(self):
+	def test_removing_the_last_composite_deletes_the_cart(self) -> None:
 		self.cart.set("items", [])
 		composite_id = self.add()
 		name = self.cart.name
 		self.assertEqual(composite.update_composite(composite_id, 0), {"name": None})
 		self.assertFalse(frappe.db.exists("Quotation", name))
 
-	def test_upstreams_cart_leaves_composite_lines_alone(self):
+	def test_upstreams_cart_leaves_composite_lines_alone(self) -> None:
 		composite_id = self.add()
 		cart.update_cart(BASE, 5)
 		own = [row for row in self.cart.items if not row.get(COMPOSITE_ID)]
@@ -155,7 +155,7 @@ class TestComposites(FrappeTestCase):
 		cart.update_cart(BASE, 0)
 		self.assertEqual(self.lines(composite_id), [(BASE, 1), (EXTRA, 2)])
 
-	def test_a_draft_losing_a_line_loses_the_group(self):
+	def test_a_draft_losing_a_line_loses_the_group(self) -> None:
 		composite_id = self.add()
 		self.cart.reload()
 		kept = [row for row in self.cart.items if row.item_code != BASE or not row.get(COMPOSITE_ID)]
@@ -164,7 +164,7 @@ class TestComposites(FrappeTestCase):
 		self.assertEqual(self.lines(composite_id), [])
 		self.assertEqual(len(self.cart.items), 1, "the cart's own line stays")
 
-	def test_the_composites_own_item_isnt_sold_in_the_cart(self):
+	def test_the_composites_own_item_isnt_sold_in_the_cart(self) -> None:
 		line = {"idx": 1, "item_code": PC, "item_name": PC}
 		doc = frappe.get_doc({"doctype": "Quotation", "order_type": "Shopping Cart", "items": [line]})
 		with self.assertRaises(frappe.ValidationError):
@@ -172,7 +172,7 @@ class TestComposites(FrappeTestCase):
 		doc.set("order_type", "Sales")
 		composite.refuse_bare_composites(doc)
 
-	def test_the_grouped_rows(self):
+	def test_the_grouped_rows(self) -> None:
 		composite_id = self.add(qty=2)
 		self.cart.reload()
 		doc: CompositeDocument = cast("CompositeDocument", self.cart)

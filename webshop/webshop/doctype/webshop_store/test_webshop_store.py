@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from webshop.webshop.doctype.webshop_store.webshop_store import WebshopStore
 
-test_dependencies = ["Price List", "Customer Group", "Currency Exchange"]
+test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchange"]
 
 
 class TestWebshopStoreSchema(schema.SchemaCase):
@@ -82,7 +82,7 @@ def drop_prefix(route: str) -> str:
 
 
 class TestWebshopStore(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		settings = frappe.get_doc("Webshop Settings")
 		settings.update(
@@ -97,11 +97,11 @@ class TestWebshopStore(FrappeTestCase):
 		settings.save()
 		self.store = make_store(HUB, "_Test Company 1", "_Test Price List", enable_checkout=0, show_price=1)
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 		frappe.clear_document_cache("Webshop Settings", "Webshop Settings")
 
-	def test_overlay_applies_store_business_fields(self):
+	def test_overlay_applies_store_business_fields(self) -> None:
 		overlaid = overlay_store(frappe.get_single("Webshop Settings"), self.store)
 		self.assertEqual(overlaid.company, "_Test Company 1")
 		self.assertEqual(overlaid.price_list, "_Test Price List")
@@ -110,11 +110,11 @@ class TestWebshopStore(FrappeTestCase):
 		# global behaviour still comes from Webshop Settings
 		self.assertEqual(overlaid.enabled, 1)
 
-	def test_overlay_does_not_leak_into_cached_settings(self):
+	def test_overlay_does_not_leak_into_cached_settings(self) -> None:
 		overlay_store(frappe.get_cached_doc("Webshop Settings"), self.store)
 		self.assertEqual(frappe.get_cached_doc("Webshop Settings").get("company"), "_Test Company")
 
-	def test_document_store_settings(self):
+	def test_document_store_settings(self) -> None:
 		base = frappe.get_doc("Webshop Settings")
 		quotation = make_store_quotation(HUB)
 		self.assertEqual(get_document_store_settings(base, "Quotation", quotation.name).webshop_store, HUB)
@@ -122,25 +122,25 @@ class TestWebshopStore(FrappeTestCase):
 		quotation.db_set("webshop_store", None)
 		self.assertIs(get_document_store_settings(base, "Quotation", quotation.name), base)
 
-	def test_disabled_store_is_not_used_for_documents(self):
+	def test_disabled_store_is_not_used_for_documents(self) -> None:
 		quotation = make_store_quotation(HUB)
 		frappe.db.set_value("Webshop Store", HUB, "enabled", 0)
 		base = frappe.get_doc("Webshop Settings")
 		self.assertIs(get_document_store_settings(base, "Quotation", quotation.name), base)
 
-	def test_store_is_carried_to_sales_order(self):
+	def test_store_is_carried_to_sales_order(self) -> None:
 		quotation = make_store_quotation(HUB)
 		quotation.submit()
 		self.assertEqual(make_sales_order(str(quotation.name)).get("webshop_store"), HUB)
 
-	def test_no_request_means_upstream_settings(self):
+	def test_no_request_means_upstream_settings(self) -> None:
 		frappe.local.request = None
 		self.assertIsNone(get_current_store())
 		settings = get_shopping_cart_settings()
 		self.assertEqual(settings.company, "_Test Company")
 		self.assertFalse(settings.get("webshop_store"))
 
-	def test_public_route_unchanged_without_a_request(self):
+	def test_public_route_unchanged_without_a_request(self) -> None:
 		frappe.local.request = None
 		self.assertEqual(public_route("zx/etsy-mug"), "zx/etsy-mug")
 		self.assertEqual(public_route("/zx/etsy-mug"), "/zx/etsy-mug")
@@ -149,7 +149,7 @@ class TestWebshopStore(FrappeTestCase):
 			public_routes([{"route": "zx/a"}, {"route": None}]), [{"route": "zx/a"}, {"route": None}]
 		)
 
-	def test_public_route_applies_each_resolver_and_keeps_a_leading_slash(self):
+	def test_public_route_applies_each_resolver_and_keeps_a_leading_slash(self) -> None:
 		on_shop_host()
 		try:
 			with (
@@ -162,7 +162,7 @@ class TestWebshopStore(FrappeTestCase):
 		finally:
 			frappe.local.request = None
 
-	def test_request_store_lookups(self):
+	def test_request_store_lookups(self) -> None:
 		get_hooks, get_attr = frappe.get_hooks, frappe.get_attr
 
 		def resolving_to(store: str | None):
@@ -192,12 +192,12 @@ class TestWebshopStore(FrappeTestCase):
 			frappe.local.request = None
 		self.assertIsNone(get_request_store_any())
 
-	def test_is_multi_store(self):
+	def test_is_multi_store(self) -> None:
 		self.assertTrue(is_multi_store())
 		frappe.db.set_value("Webshop Store", HUB, "enabled", 0)
 		self.assertFalse(is_multi_store())
 
-	def test_several_stores_per_company(self):
+	def test_several_stores_per_company(self) -> None:
 		# e.g. Stifle Manufacturing and Stifle Apiary both sell as one company
 		second = make_store("_Test Second Hub Store", "_Test Company 1", "_Test Price List")
 		self.assertEqual(second.company, self.store.company)
@@ -207,7 +207,7 @@ class TestWebshopStore(FrappeTestCase):
 			get_document_store_settings(base, "Quotation", quotation.name).webshop_store, second.name
 		)
 
-	def test_store_order_terms_reach_the_sales_order(self):
+	def test_store_order_terms_reach_the_sales_order(self) -> None:
 		self.store.db_set("order_terms", "<p>Ship it USPS.</p>")
 		store = cast("WebshopStore", frappe.get_doc("Webshop Store", HUB))
 		settings = overlay_store(frappe.get_doc("Webshop Settings"), store)
@@ -220,7 +220,7 @@ class TestWebshopStore(FrappeTestCase):
 		quotation.submit()
 		self.assertEqual(make_sales_order(str(quotation.name)).terms, "<p>Ship it USPS.</p>")
 
-	def test_store_order_terms_never_replace_chosen_terms(self):
+	def test_store_order_terms_never_replace_chosen_terms(self) -> None:
 		self.store.db_set("order_terms", "<p>Store.</p>")
 		store = cast("WebshopStore", frappe.get_doc("Webshop Store", HUB))
 		settings = overlay_store(frappe.get_doc("Webshop Settings"), store)
@@ -229,13 +229,13 @@ class TestWebshopStore(FrappeTestCase):
 		apply_store_terms(quotation, settings)
 		self.assertEqual(quotation.terms, "<p>Chosen.</p>")
 
-	def test_no_store_terms_leaves_the_quotation_alone(self):
+	def test_no_store_terms_leaves_the_quotation_alone(self) -> None:
 		quotation = make_store_quotation(HUB)
 		apply_store_terms(quotation, frappe.get_doc("Webshop Settings"))
 		self.assertFalse(quotation.get("terms"))
 
 	# migration
-	def test_order_store_patch_is_idempotent(self):
+	def test_order_store_patch_is_idempotent(self) -> None:
 		run_order_store_patch()
 		run_order_store_patch()
 		for doctype in ("Quotation", "Sales Order"):

@@ -3,6 +3,7 @@
 refused on adding and on checkout with the item's row, an allowed cart saved, and desk quotations left alone.
 Upstream's own cart check (a Website Item for every line) is stood down: the test items aren't published."""
 
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
@@ -36,7 +37,7 @@ def registered(*paths: str) -> list[str]:
 
 
 class TestCartItemChecks(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		SEEN.clear()
 		published = patch.object(validate_shopping_cart_items, "execute")
@@ -49,18 +50,18 @@ class TestCartItemChecks(FrappeTestCase):
 		doc.order_type = "Shopping Cart"
 		return doc
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
-	def using(self, *paths: str):
+	def using(self, *paths: str) -> AbstractContextManager[object]:
 		return patch.object(checks, "checks", return_value=[frappe.get_attr(p) for p in registered(*paths)])
 
-	def test_the_hooks_checks_in_order(self):
+	def test_the_hooks_checks_in_order(self) -> None:
 		with patch.object(checks.frappe, "get_hooks", return_value=registered("allow", "refuse")):
 			self.assertEqual(checks.checks(), [allow, refuse])
 
-	def test_each_check_is_given_the_cart_and_its_customer(self):
+	def test_each_check_is_given_the_cart_and_its_customer(self) -> None:
 		with self.using("allow"):
 			self.assertIsNone(checks.refusal(self.cart))
 		self.assertEqual(SEEN, [(ITEM, {"cart": self.cart, "customer": self.cart.party_name})])
@@ -71,7 +72,7 @@ class TestCartItemChecks(FrappeTestCase):
 		self.cart.party_name = ""
 		self.assertIsNone(checks.customer_of(self.cart))
 
-	def test_the_first_message_refuses_with_the_row(self):
+	def test_the_first_message_refuses_with_the_row(self) -> None:
 		self.cart.items[0].item_code = "_Test Item 2"
 		self.cart.append("items", {"item_code": ITEM, "qty": 1, "idx": 2})
 		with self.using("allow", "refuse", "refuse"):
@@ -79,7 +80,7 @@ class TestCartItemChecks(FrappeTestCase):
 		seen = [code for code, _kwargs in SEEN]
 		self.assertEqual(seen, ["_Test Item 2", "_Test Item 2", "_Test Item 2", ITEM, ITEM])
 
-	def test_a_refused_item_is_not_added(self):
+	def test_a_refused_item_is_not_added(self) -> None:
 		with self.using("refuse"), self.assertRaises(frappe.ValidationError) as caught:
 			self.cart.insert()
 		self.assertIn("not online", str(caught.exception))
@@ -89,7 +90,7 @@ class TestCartItemChecks(FrappeTestCase):
 			allowed.insert()
 		self.assertTrue(frappe.db.exists("Quotation", allowed.name), "an allowed cart is saved")
 
-	def test_update_cart_shows_the_refusal(self):
+	def test_update_cart_shows_the_refusal(self) -> None:
 		self.cart.items[0].item_code = "_Test Item 2"
 		self.cart.insert()
 		with (
@@ -102,12 +103,12 @@ class TestCartItemChecks(FrappeTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				cart.update_cart(ITEM, 1)
 
-	def test_checkout_is_refused(self):
+	def test_checkout_is_refused(self) -> None:
 		self.cart.insert()
 		with self.using("refuse"), self.assertRaises(frappe.ValidationError):
 			self.cart.submit()
 
-	def test_desk_quotations_are_not_checked(self):
+	def test_desk_quotations_are_not_checked(self) -> None:
 		self.cart.order_type = "Sales"
 		with self.using("refuse"):
 			checks.refuse_items(self.cart)

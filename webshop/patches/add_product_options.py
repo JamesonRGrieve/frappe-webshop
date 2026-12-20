@@ -5,5 +5,5 @@ sites. Idempotent."""
 from webshop.webshop.product_options.fields import add_product_option_fields
 
 
-def execute():
+def execute() -> None:
 	add_product_option_fields()

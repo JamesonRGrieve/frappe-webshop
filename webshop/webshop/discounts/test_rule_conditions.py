@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 		WebshopDiscountSchedule,
 	)
 
-test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
+test_dependencies: list[str] = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
 TODAY = WEEKDAYS[getdate().weekday()]
 OTHER_DAY = WEEKDAYS[(getdate().weekday() + 1) % 7]
@@ -59,19 +59,19 @@ def applied(**fields: object) -> "Applied":
 
 
 class TestRuleConditions(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_the_patch_adds_the_fields(self):
+	def test_the_patch_adds_the_fields(self) -> None:
 		run_discount_conditions_patch()
 		meta = frappe.get_meta("Pricing Rule")
 		for field in ("shared_use_limit", "exclusive_discount", "excluded_items", "discount_schedule"):
 			self.assertTrue(meta.has_field(field), field)
 
-	def test_shared_use_limit_of_an_automatic_rule(self):
+	def test_shared_use_limit_of_an_automatic_rule(self) -> None:
 		make_rule(shared_use_limit=1)
 		first = order(submit=True)
 		self.assertEqual(first.net_total, 900)
@@ -79,7 +79,7 @@ class TestRuleConditions(FrappeTestCase):
 		invoice = make_sales_invoice(str(first.name)).insert()
 		self.assertEqual(invoice.net_total, 900, "the invoice of the order is that order's use")
 
-	def test_shared_use_limit_of_a_coupon_rule(self):
+	def test_shared_use_limit_of_a_coupon_rule(self) -> None:
 		rule = make_rule(coupon_code_based=1, shared_use_limit=1)
 		make_code("_TSHAREDA", rule)
 		make_code("_TSHAREDB", rule)
@@ -90,20 +90,20 @@ class TestRuleConditions(FrappeTestCase):
 		invoice = make_sales_invoice(str(first.name)).insert()
 		self.assertEqual(invoice.net_total, 900, "the invoice of the order is that order's use")
 
-	def test_schedule(self):
+	def test_schedule(self) -> None:
 		rule = make_rule(discount_schedule=[{"weekday": TODAY}])
 		self.assertEqual(order().net_total, 900)
 		rule.discount_schedule[0].weekday = OTHER_DAY
 		rule.save()
 		self.assertEqual(order().net_total, 1000)
 
-	def test_a_coupon_out_of_schedule_is_refused(self):
+	def test_a_coupon_out_of_schedule_is_refused(self) -> None:
 		rule = make_rule(coupon_code_based=1, discount_schedule=[{"weekday": OTHER_DAY}])
 		make_code("_TSCHEDULED", rule)
 		with self.assertRaises(CouponNotEligibleError):
 			order(coupon_code="_TSCHEDULED")
 
-	def test_windows(self):
+	def test_windows(self) -> None:
 		monday = datetime.date(2026, 12, 14)
 		self.assertEqual(monday.weekday(), 0)
 		noon, late = datetime.time(12), datetime.time(23, 30)
@@ -117,7 +117,7 @@ class TestRuleConditions(FrappeTestCase):
 		self.assertFalse(in_window(window(start="22:00:00", end="02:00:00"), monday, noon))
 		self.assertTrue(in_window(window(end="13:00:00"), monday, noon), "no start: from midnight")
 
-	def test_an_old_document_is_judged_by_its_date_alone(self):
+	def test_an_old_document_is_judged_by_its_date_alone(self) -> None:
 		rule = unsaved_rule(
 			discount_schedule=[{"weekday": TODAY, "from_time": "00:00:00", "to_time": "00:00:01"}]
 		)
@@ -126,7 +126,7 @@ class TestRuleConditions(FrappeTestCase):
 		last_week = unsaved_order(transaction_date=today - datetime.timedelta(days=7))
 		self.assertTrue(rule_conditions.in_schedule(rule, last_week))
 
-	def test_shipping_methods_and_destinations(self):
+	def test_shipping_methods_and_destinations(self) -> None:
 		rule = unsaved_rule(required_shipping_rules=[{"shipping_rule": "_T-Courier"}])
 		self.assertIsNotNone(unmet(rule, unsaved_order(shipping_rule="_T-Post")))
 		self.assertIsNone(unmet(rule, unsaved_order(shipping_rule="_T-Courier")))
@@ -136,25 +136,25 @@ class TestRuleConditions(FrappeTestCase):
 		with patch.object(rule_conditions, "ships_to", return_value=True):
 			self.assertIsNone(unmet(zoned, unsaved_order()))
 
-	def test_an_exclusive_rule_takes_the_others_off(self):
+	def test_an_exclusive_rule_takes_the_others_off(self) -> None:
 		make_rule()
 		transaction_rule(exclusive_discount=1, priority="2")
 		so = order()
 		self.assertEqual([row.discount_amount for row in so.items], [0])
 		self.assertEqual((so.additional_discount_percentage, so.grand_total), (10, 900))
 
-	def test_an_exclusive_item_rule_takes_the_transaction_rule_off(self):
+	def test_an_exclusive_item_rule_takes_the_transaction_rule_off(self) -> None:
 		make_rule(exclusive_discount=1)
 		transaction_rule()
 		so = order()
 		self.assertEqual((so.net_total, so.discount_amount, so.grand_total), (900, 0, 900))
 
-	def test_a_rule_that_stops_further_rules(self):
+	def test_a_rule_that_stops_further_rules(self) -> None:
 		make_rule(stop_further_rules=1, priority="2")
 		transaction_rule(priority="1")
 		self.assertEqual(order().grand_total, 900, "the lower-priority transaction rule is discarded")
 
-	def test_combination_picks(self):
+	def test_combination_picks(self) -> None:
 		high = applied(exclusive_discount=1, priority="3")
 		low = applied(exclusive_discount=1, priority="1")
 		plain = applied(priority="5")
@@ -164,25 +164,25 @@ class TestRuleConditions(FrappeTestCase):
 		self.assertEqual(not_combined([stop, lower, plain]), [lower])
 		self.assertEqual(not_combined([plain]), [])
 
-	def test_a_coupon_that_cant_be_combined_is_refused(self):
+	def test_a_coupon_that_cant_be_combined_is_refused(self) -> None:
 		make_rule(exclusive_discount=1, priority="5")
 		rule = transaction_rule(coupon_code_based=1)
 		make_code("_TCOMBINED", rule)
 		with self.assertRaises(CouponNotEligibleError):
 			order(coupon_code="_TCOMBINED")
 
-	def test_excluded_items_of_an_item_rule(self):
+	def test_excluded_items_of_an_item_rule(self) -> None:
 		make_rule(excluded_items=[{"item_code": OTHER_ITEM}])
 		so = order(TWO_LINES)
 		self.assertEqual(([row.discount_amount for row in so.items], so.net_total), ([10, 0], 280))
 		self.assertEqual(order().net_total, 900, "no excluded line")
 
-	def test_excluded_items_of_a_transaction_rule(self):
+	def test_excluded_items_of_a_transaction_rule(self) -> None:
 		transaction_rule(excluded_items=[{"item_code": OTHER_ITEM}])
 		self.assertEqual(order(TWO_LINES).discount_amount, 20, "10% of the 200 not excluded")
 		self.assertEqual(order().discount_amount, 100, "nothing excluded: the rule's own discount")
 
-	def test_excluded_items_of_a_transaction_amount_rule(self):
+	def test_excluded_items_of_a_transaction_amount_rule(self) -> None:
 		transaction_rule(
 			rate_or_discount="Discount Amount",
 			discount_percentage=0,
@@ -192,11 +192,11 @@ class TestRuleConditions(FrappeTestCase):
 		so = order(TWO_LINES)
 		self.assertEqual((so.discount_amount, so.grand_total), (100, 200), "at most the 100 not excluded")
 
-	def test_rules_without_conditions_are_untouched(self):
+	def test_rules_without_conditions_are_untouched(self) -> None:
 		make_rule()
 		self.assertEqual(order().net_total, 900)
 
-	def test_skips_a_return_a_deleted_rule_and_an_item_rows_transaction_rule(self):
+	def test_skips_a_return_a_deleted_rule_and_an_item_rows_transaction_rule(self) -> None:
 		credit: SellingDocument = cast(
 			"SellingDocument", frappe.get_doc({"doctype": "Sales Invoice", "is_return": 1})
 		)

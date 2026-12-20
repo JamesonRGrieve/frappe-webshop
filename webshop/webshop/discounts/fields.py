@@ -538,7 +538,7 @@ PROMOTIONAL_SCHEME_FIELDS = [
 ]
 
 
-def add_discount_limit_fields():
+def add_discount_limit_fields() -> None:
 	"""Coupon Code's per-customer limit and eligibility, Pricing Rule's per-customer limit, shipping discount (card
 	405), eligibility and discount limits (card 407), conditions (issue #1), and Promotional Scheme's eligibility and per-customer limit
 	(issue #5) (install + patches; idempotent)."""

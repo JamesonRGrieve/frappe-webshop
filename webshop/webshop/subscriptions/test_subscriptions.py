@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 	from erpnext.stock.doctype.delivery_note.delivery_note import DeliveryNote
 	from webshop.webshop.subscriptions.fields import PlanDocument, PlanLine
 
-test_dependencies = ["Item", "Price List", "Customer Group", "Customer"]
+test_dependencies: list[str] = ["Item", "Price List", "Customer Group", "Customer"]
 
 ITEM = "_Test Item"
 SUBSCRIPTION_PLAN = "_Test Webshop Monthly"
@@ -170,20 +170,20 @@ def subscription_of(order: "SalesOrder") -> Subscription:
 
 
 class TestSubscriptions(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		run_subscriptions_patch()
 		make_plans()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_the_patch_adds_the_fields(self):
+	def test_the_patch_adds_the_fields(self) -> None:
 		self.assertTrue(frappe.get_meta("Website Item").has_field("selling_plans"))
 		self.assertTrue(frappe.get_meta("Sales Order Item").has_field(LINE_SUBSCRIPTION))
 		self.assertTrue(frappe.get_meta("Subscription").has_field(SUBSCRIPTION_ORDER))
 
-	def test_the_offered_plans(self):
+	def test_the_offered_plans(self) -> None:
 		shown = plans.webshop_selling_plans(ITEM)
 		self.assertEqual([(plan.name, plan.label) for plan in shown], [(SELLING_PLAN, "Every month")])
 		self.assertIn("80", shown[0].price)
@@ -192,7 +192,7 @@ class TestSubscriptions(FrappeTestCase):
 		self.assertEqual(plans.offered_plans(ITEM), [])
 		self.assertEqual(plans.offered_plans("_Test Item 2"), [])
 
-	def test_the_intervals(self):
+	def test_the_intervals(self) -> None:
 		start = getdate("2026-01-31")
 		for interval, count, expected in (
 			("Day", 3, "2026-02-03"),
@@ -203,14 +203,14 @@ class TestSubscriptions(FrappeTestCase):
 			plan = plans.Plan(name=SUBSCRIPTION_PLAN, billing_interval=interval, billing_interval_count=count)
 			self.assertEqual(getdate(plans.next_start(start, plan)), getdate(expected), interval)
 
-	def test_a_plan_line_is_priced_at_the_plan(self):
+	def test_a_plan_line_is_priced_at_the_plan(self) -> None:
 		quotation = cart_quotation()
 		plan_lines(quotation)[0].set(LINE_PLAN, SELLING_PLAN)
 		quotation.save()
 		self.assertEqual((plan_lines(quotation)[0].price_list_rate, plan_lines(quotation)[0].rate), (80, 80))
 		self.assertFalse(plans.price_lines(cast("PlanDocument", quotation)), "priced once")
 
-	def test_a_plan_line_must_fit(self):
+	def test_a_plan_line_must_fit(self) -> None:
 		# A composite's part may be on its composite's plan since #11 (test_a_composite_shares_one_plan).
 		with self.assertRaises(frappe.ValidationError, msg="another item's plan"):
 			plans.check_line(*plan_document("INR", item_code="_Test Item 2"))
@@ -223,13 +223,13 @@ class TestSubscriptions(FrappeTestCase):
 			plans.check_line(*plan_document("INR"))
 		plans.check_line(*plan_document("INR"))
 
-	def test_validate_puts_the_plan_rate_back(self):
+	def test_validate_puts_the_plan_rate_back(self) -> None:
 		quotation = cart_quotation()
 		plan_lines(quotation)[0].set(LINE_PLAN, SELLING_PLAN)
 		plans.validate(quotation)
 		self.assertEqual((plan_lines(quotation)[0].price_list_rate, plan_lines(quotation)[0].rate), (80, 80))
 
-	def test_the_cart_line_plan(self):
+	def test_the_cart_line_plan(self) -> None:
 		quotation = cart_quotation()
 		with (
 			patch.object(cart, "_get_cart_quotation", return_value=quotation),
@@ -244,7 +244,7 @@ class TestSubscriptions(FrappeTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				plans.set_line_plan("no-such-line", SELLING_PLAN)
 
-	def test_the_order_starts_a_subscription_one_interval_later(self):
+	def test_the_order_starts_a_subscription_one_interval_later(self) -> None:
 		order = plan_order()
 		subscription = subscription_of(order)
 		name = str(subscription.name)
@@ -257,7 +257,7 @@ class TestSubscriptions(FrappeTestCase):
 		order.cancel()
 		self.assertEqual(frappe.db.get_value("Subscription", name, "status"), "Cancelled")
 
-	def test_a_renewal_short_of_stock_stays_a_draft(self):
+	def test_a_renewal_short_of_stock_stays_a_draft(self) -> None:
 		order = plan_order(qty=100000)
 		subscription = subscription_of(order)
 		name = str(subscription.name)
@@ -284,7 +284,7 @@ class TestSubscriptions(FrappeTestCase):
 		monthly = plans.next_start(getdate(nowdate()), plans.Plan(name=SUBSCRIPTION_PLAN))
 		self.assertEqual(getdate(monthly), getdate(add_months(nowdate(), 1)), "Month by default")
 
-	def test_a_renewal_with_its_stock_is_submitted(self):
+	def test_a_renewal_with_its_stock_is_submitted(self) -> None:
 		order = plan_order()
 		make_stock_entry(item_code=ITEM, target=str(plan_lines(order)[0].warehouse), qty=10, basic_rate=50)
 		subscription = subscription_of(order)
@@ -294,7 +294,7 @@ class TestSubscriptions(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("Delivery Note", str(note), "docstatus"), 1)
 		self.assertFalse(frappe.db.exists("ToDo", {"reference_name": note}))
 
-	def test_a_refused_submit_leaves_a_draft_and_a_todo(self):
+	def test_a_refused_submit_leaves_a_draft_and_a_todo(self) -> None:
 		order = plan_order()
 		subscription = subscription_of(order)
 		with (
@@ -308,7 +308,7 @@ class TestSubscriptions(FrappeTestCase):
 		todo = frappe.db.get_value("ToDo", {"reference_name": note}, "description")
 		self.assertIn("_Test refusal", str(todo))
 
-	def test_submit_note_undoes_only_a_refused_submit(self):
+	def test_submit_note_undoes_only_a_refused_submit(self) -> None:
 		mock = MagicMock()
 		note = cast("DeliveryNote", mock)
 		mock.submit.side_effect = frappe.ValidationError("_Test no serial")
@@ -316,12 +316,12 @@ class TestSubscriptions(FrappeTestCase):
 		mock.submit.side_effect = None
 		self.assertIsNone(plans.submit_note(note))
 
-	def test_short_lines_counts_only_stock_lines(self):
+	def test_short_lines_counts_only_stock_lines(self) -> None:
 		service = MagicMock(item_code=make_service(), warehouse=None, stock_qty=1, qty=1)
 		note = cast("DeliveryNote", MagicMock(items=[service]))
 		self.assertEqual(plans.short_lines(note), [], "a service line is never short")
 
-	def test_a_plan_line_with_options_adds_their_surcharge(self):
+	def test_a_plan_line_with_options_adds_their_surcharge(self) -> None:
 		quotation = cart_quotation()
 		plan_lines(quotation)[0].set(LINE_PLAN, SELLING_PLAN)
 		plan_lines(quotation)[0].set(OPTIONS, SURCHARGE)
@@ -333,7 +333,7 @@ class TestSubscriptions(FrappeTestCase):
 		quotation.save()
 		self.assertEqual(plan_lines(quotation)[0].rate, 90, "the options' own pricing agrees")
 
-	def test_the_surcharge_renews_as_a_plan_row_of_its_own(self):
+	def test_the_surcharge_renews_as_a_plan_row_of_its_own(self) -> None:
 		order = plan_order(options=SURCHARGE)
 		rows = [(row.plan, row.qty) for row in subscription_of(order).plans]
 		self.assertEqual(rows[0], (SUBSCRIPTION_PLAN, 2))
@@ -343,7 +343,7 @@ class TestSubscriptions(FrappeTestCase):
 		again = plan_order(options=SURCHARGE)
 		self.assertEqual(subscription_of(again).plans[1].plan, rows[1][0], "the surcharge's plan is reused")
 
-	def test_a_composite_on_a_plan(self):
+	def test_a_composite_on_a_plan(self) -> None:
 		web_item = make_composite_plan()
 		order: SalesOrder = make_sales_order(item_code=ITEM, qty=1, rate=100, do_not_save=True)
 		first = plan_lines(order)[0]
@@ -362,7 +362,7 @@ class TestSubscriptions(FrappeTestCase):
 		parts = [(frappe.db.get_value("Subscription Plan", r.plan, "item"), r.qty) for r in rows]
 		self.assertEqual(parts, [(BASE, 2), (EXTRA, 4)])
 
-	def test_a_composite_shares_one_plan(self):
+	def test_a_composite_shares_one_plan(self) -> None:
 		web_item = make_composite_plan()
 		self.assertEqual(plans.webshop_plan_item(cast("PlanLine", frappe._dict(item_code=BASE))), BASE)
 		lines = composite_lines(web_item)
@@ -376,7 +376,7 @@ class TestSubscriptions(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError, msg="a part on its item's own plan"):
 			plans.check_line(doc, doc.items[0])
 
-	def test_the_cart_puts_a_whole_composite_on_a_plan(self):
+	def test_the_cart_puts_a_whole_composite_on_a_plan(self) -> None:
 		web_item = make_composite_plan()
 		quotation = cart_quotation()
 		for line in composite_lines(web_item, plan=None):

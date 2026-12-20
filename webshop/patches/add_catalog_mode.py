@@ -4,5 +4,5 @@
 from webshop.webshop.catalog_mode.fields import add_catalog_mode_fields
 
 
-def execute():
+def execute() -> None:
 	add_catalog_mode_fields()

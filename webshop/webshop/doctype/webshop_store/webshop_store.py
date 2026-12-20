@@ -37,11 +37,11 @@ class WebshopStore(Document):
 		store_name: DF.Data
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		# Several stores may sell as one company: orders record their store, so nothing is
 		# looked up by company.
 		self.validate_pricing()
 
-	def validate_pricing(self):
+	def validate_pricing(self) -> None:
 		# Reuse Webshop Settings' own checks against this store's company and price list.
 		overlay_store(frappe.get_single("Webshop Settings"), self).validate_price_list_exchange_rate()

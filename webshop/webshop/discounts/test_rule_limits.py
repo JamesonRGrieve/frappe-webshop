@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 		SellingLine,
 	)
 
-test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
+test_dependencies: list[str] = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
 WAREHOUSE = "_Test Warehouse - _TC"
 ITEM, OTHER_ITEM = "_Test Item", "_Test Item 2"
@@ -130,27 +130,27 @@ def as_document(doc: SellingDocument) -> "Document":
 
 
 class TestRuleEligibility(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_eligible_customer_groups(self):
+	def test_eligible_customer_groups(self) -> None:
 		rule = make_rule(eligible_customer_groups=[{"customer_group": OTHER_GROUP}])
 		self.assertEqual(order().net_total, 1000)
 		rule.append("eligible_customer_groups", {"customer_group": OWN_GROUP})
 		rule.save()
 		self.assertEqual(order().net_total, 900)
 
-	def test_a_customer_of_no_group_has_no_lineage(self):
+	def test_a_customer_of_no_group_has_no_lineage(self) -> None:
 		self.assertEqual(customer_lineage("_Test No Such Customer"), set())
 
-	def test_group_above_the_customers(self):
+	def test_group_above_the_customers(self) -> None:
 		make_rule(eligible_customer_groups=[{"customer_group": "All Customer Groups"}])
 		self.assertEqual(order().net_total, 900)
 
-	def test_segment_of_customers_and_groups(self):
+	def test_segment_of_customers_and_groups(self) -> None:
 		make_rule(
 			eligible_customers=[{"customer": "_Test Customer"}],
 			eligible_customer_groups=[{"customer_group": OTHER_GROUP}],
@@ -158,12 +158,12 @@ class TestRuleEligibility(FrappeTestCase):
 		self.assertEqual(order().net_total, 900)
 		self.assertEqual(order(customer="_Test Customer 1").net_total, 1000)
 
-	def test_excluded_customer_groups(self):
+	def test_excluded_customer_groups(self) -> None:
 		make_rule(excluded_customer_groups=[{"customer_group": OWN_GROUP}])
 		so = order()
 		self.assertEqual((so.net_total, so.items[0].pricing_rules), (1000, ""))
 
-	def test_new_customers_only(self):
+	def test_new_customers_only(self) -> None:
 		make_customer(ALICE)
 		make_rule(new_customers_only=1)
 		first = order(customer=ALICE, submit=True)
@@ -172,19 +172,19 @@ class TestRuleEligibility(FrappeTestCase):
 		self.assertEqual(invoice.net_total, 900, "the invoice of the first order is that order")
 		self.assertEqual(order(customer=ALICE).net_total, 1000)
 
-	def test_minimum_customer_orders(self):
+	def test_minimum_customer_orders(self) -> None:
 		make_customer(ALICE)
 		make_rule(minimum_customer_orders=1)
 		self.assertEqual(order(customer=ALICE, submit=True).net_total, 1000)
 		self.assertEqual(order(customer=ALICE).net_total, 900)
 
-	def test_cancelled_order_is_no_order(self):
+	def test_cancelled_order_is_no_order(self) -> None:
 		make_customer(ALICE)
 		make_rule(minimum_customer_orders=1)
 		order(customer=ALICE, submit=True).cancel()
 		self.assertEqual(order(customer=ALICE).net_total, 1000)
 
-	def test_coupon_rule_refuses_its_code(self):
+	def test_coupon_rule_refuses_its_code(self) -> None:
 		rule = make_rule(
 			apply_on="Transaction",
 			items=[],
@@ -195,18 +195,18 @@ class TestRuleEligibility(FrappeTestCase):
 		with self.assertRaises(CouponNotEligibleError):
 			order(coupon_code="_TRULEGROUP")
 
-	def test_automatic_transaction_rule_taken_off(self):
+	def test_automatic_transaction_rule_taken_off(self) -> None:
 		make_rule(apply_on="Transaction", items=[], excluded_customer_groups=[{"customer_group": OWN_GROUP}])
 		so = order()
 		self.assertEqual(
 			(so.additional_discount_percentage, so.discount_amount, so.grand_total), (0, 0, 1000)
 		)
 
-	def test_document_without_customer_is_for_no_one(self):
+	def test_document_without_customer_is_for_no_one(self) -> None:
 		make_rule(eligible_customer_groups=[{"customer_group": "All Customer Groups"}])
 		self.assertEqual(lead_quotation("_Test Rule Limits Lead").net_total, 100)
 
-	def test_invalid_eligibility(self):
+	def test_invalid_eligibility(self) -> None:
 		with self.assertRaises(frappe.ValidationError):
 			make_rule(new_customers_only=1, minimum_customer_orders=2)
 		with self.assertRaises(frappe.ValidationError):
@@ -215,7 +215,7 @@ class TestRuleEligibility(FrappeTestCase):
 			make_rule(rate_or_discount="Rate", rate=50, maximum_use_per_customer=1)
 
 	# per-customer limit on an automatic rule (issue #2)
-	def test_automatic_rule_once_per_customer(self):
+	def test_automatic_rule_once_per_customer(self) -> None:
 		make_customer(ALICE)
 		rule = str(make_rule(maximum_use_per_customer=1).name)
 		first = order(customer=ALICE, submit=True)
@@ -226,27 +226,27 @@ class TestRuleEligibility(FrappeTestCase):
 		self.assertEqual(rule_uses(ALICE, rule), 1, "an order the rule was taken off is no use of it")
 		self.assertEqual(order(customer="_Test Customer").net_total, 900, "another customer still has it")
 
-	def test_automatic_rule_limit_of_several_uses(self):
+	def test_automatic_rule_limit_of_several_uses(self) -> None:
 		make_customer(ALICE)
 		make_rule(maximum_use_per_customer=2)
 		order(customer=ALICE, submit=True)
 		self.assertEqual(order(customer=ALICE, submit=True).net_total, 900)
 		self.assertEqual(order(customer=ALICE).net_total, 1000)
 
-	def test_automatic_rule_draft_holds_no_use(self):
+	def test_automatic_rule_draft_holds_no_use(self) -> None:
 		make_customer(ALICE)
 		make_rule(maximum_use_per_customer=1)
 		order(customer=ALICE)
 		self.assertEqual(order(customer=ALICE).net_total, 900)
 
-	def test_automatic_rule_cancelled_order_gives_its_use_back(self):
+	def test_automatic_rule_cancelled_order_gives_its_use_back(self) -> None:
 		make_customer(ALICE)
 		rule = str(make_rule(maximum_use_per_customer=1).name)
 		order(customer=ALICE, submit=True).cancel()
 		self.assertEqual(rule_uses(ALICE, rule), 0)
 		self.assertEqual(order(customer=ALICE).net_total, 900)
 
-	def test_automatic_rule_invoice_of_an_order_is_the_orders_use(self):
+	def test_automatic_rule_invoice_of_an_order_is_the_orders_use(self) -> None:
 		make_customer(ALICE)
 		rule = str(make_rule(maximum_use_per_customer=1).name)
 		invoice = invoice_of(order(customer=ALICE, submit=True))
@@ -254,7 +254,7 @@ class TestRuleEligibility(FrappeTestCase):
 		self.assertEqual(invoice.net_total, 900, "the invoice of the order keeps the order's discount")
 		self.assertEqual(rule_uses(ALICE, rule), 1)
 
-	def test_automatic_transaction_rule_limit(self):
+	def test_automatic_transaction_rule_limit(self) -> None:
 		make_customer(ALICE)
 		rule = str(make_rule(apply_on="Transaction", items=[], maximum_use_per_customer=1).name)
 		self.assertEqual(order(customer=ALICE, submit=True).grand_total, 900)
@@ -264,15 +264,15 @@ class TestRuleEligibility(FrappeTestCase):
 		self.assertEqual(discounts, (0, 0, 1000))
 		self.assertEqual(rule_uses(ALICE, rule), 1, "an order the rule was taken off is no use of it")
 
-	def test_coupon_rule_limit_counts_codes_not_applications(self):
+	def test_coupon_rule_limit_counts_codes_not_applications(self) -> None:
 		self.assertEqual(automatic_limit(unsaved_rule(coupon_code_based=1, maximum_use_per_customer=1)), 0)
 		self.assertEqual(automatic_limit(unsaved_rule(coupon_code_based=0, maximum_use_per_customer=2)), 2)
 
-	def test_automatic_rule_limit_needs_a_customer(self):
+	def test_automatic_rule_limit_needs_a_customer(self) -> None:
 		make_rule(maximum_use_per_customer=1)
 		self.assertEqual(lead_quotation("_Test Rule Use Lead").net_total, 100)
 
-	def test_automatic_rule_limit_patch(self):
+	def test_automatic_rule_limit_patch(self) -> None:
 		run_automatic_rule_limits_patch()
 		depends_on = frappe.db.get_value(
 			"Custom Field", {"dt": "Pricing Rule", "fieldname": "maximum_use_per_customer"}, "depends_on"
@@ -324,13 +324,13 @@ def scheme_rules(scheme: LimitedPromotionalScheme) -> list["LimitedPricingRule"]
 class TestSchemeLimits(FrappeTestCase):
 	"""Issue #5: a Promotional Scheme's eligibility and per-customer limit, on the rules it makes."""
 
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_scheme_rules_take_its_limits(self):
+	def test_scheme_rules_take_its_limits(self) -> None:
 		make_customer(ALICE)
 		scheme = make_scheme(
 			eligible_customers=[{"customer": ALICE}],
@@ -352,13 +352,13 @@ class TestSchemeLimits(FrappeTestCase):
 			self.assertEqual((rule.eligible_customers, rule.maximum_use_per_customer), ([], 0))
 			self.assertEqual(rule.minimum_customer_orders, 2)
 
-	def test_scheme_eligibility(self):
+	def test_scheme_eligibility(self) -> None:
 		make_customer(ALICE)
 		make_scheme(eligible_customers=[{"customer": ALICE}])
 		self.assertEqual(order([line(ITEM, 5, 100)], customer=ALICE).net_total, 450)
 		self.assertEqual(order([line(ITEM, 5, 100)]).net_total, 500, "not for another customer")
 
-	def test_scheme_limit_counts_any_of_its_rules(self):
+	def test_scheme_limit_counts_any_of_its_rules(self) -> None:
 		make_customer(ALICE)
 		scheme = make_scheme(maximum_use_per_customer=1)
 		self.assertEqual(order([line(ITEM, 5, 100)], customer=ALICE, submit=True).net_total, 450)
@@ -368,7 +368,7 @@ class TestSchemeLimits(FrappeTestCase):
 			self.assertEqual(rule_uses(ALICE, str(rule.name)), 1)
 		self.assertEqual(order(customer="_Test Customer").net_total, 800, "another customer still has it")
 
-	def test_a_plain_rules_limit_is_its_own(self):
+	def test_a_plain_rules_limit_is_its_own(self) -> None:
 		make_customer(ALICE)
 		make_scheme(maximum_use_per_customer=1)
 		rule = make_rule(maximum_use_per_customer=1, apply_on="Item Code", items=[{"item_code": OTHER_ITEM}])
@@ -376,7 +376,7 @@ class TestSchemeLimits(FrappeTestCase):
 		self.assertEqual(rule_uses(ALICE, str(rule.name)), 0)
 		self.assertEqual(order([line(OTHER_ITEM, 2, 50)], customer=ALICE).net_total, 90)
 
-	def test_promotional_scheme_limits_patch(self):
+	def test_promotional_scheme_limits_patch(self) -> None:
 		run_promotional_scheme_limits_patch()
 		fields = frappe.get_all("Custom Field", filters={"dt": "Promotional Scheme"}, pluck="fieldname")
 		for fieldname in ("maximum_use_per_customer", "eligible_customers", "new_customers_only"):
@@ -384,28 +384,28 @@ class TestSchemeLimits(FrappeTestCase):
 
 
 class TestRuleAllotment(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_unlimited_rule_is_erpnexts(self):
+	def test_unlimited_rule_is_erpnexts(self) -> None:
 		make_rule()
 		so = order(TWO_LINES)
 		self.assertEqual((unit_discounts(so), so.net_total), ([10, 5], 270))
 
-	def test_cap_on_lines(self):
+	def test_cap_on_lines(self) -> None:
 		make_rule(maximum_discount_amount=15)
 		so = order(TWO_LINES)
 		self.assertEqual((unit_discounts(so), so.net_total), ([5, 2.5], 285))
 
-	def test_cap_on_a_transaction_rule(self):
+	def test_cap_on_a_transaction_rule(self) -> None:
 		make_rule(apply_on="Transaction", items=[], maximum_discount_amount=50)
 		so = order()
 		self.assertEqual((so.discount_amount, so.grand_total), (50, 950))
 
-	def test_discounted_quantity(self):
+	def test_discounted_quantity(self) -> None:
 		rule = make_rule(maximum_discounted_qty=2, discounted_qty_order=CHEAPEST_FIRST)
 		self.assertEqual(order(TWO_LINES).net_total, 290)
 		for units, net in ((DEAREST_FIRST, 280), (EACH_LINE, 270)):
@@ -417,7 +417,7 @@ class TestRuleAllotment(FrappeTestCase):
 		rule.save()
 		self.assertEqual(unit_discounts(order(TWO_LINES)), [5, 2.5])
 
-	def test_discounted_quantity_on_a_transaction_rule(self):
+	def test_discounted_quantity_on_a_transaction_rule(self) -> None:
 		# Issue #6: 10% of at most 2 units: the dearest (2 x 100), the cheapest (2 x 50), or 2 of each line.
 		rule = make_rule(
 			apply_on="Transaction", items=[], maximum_discounted_qty=2, discounted_qty_order=DEAREST_FIRST
@@ -430,7 +430,7 @@ class TestRuleAllotment(FrappeTestCase):
 
 	# The free units are a second line of the same item.
 	@change_settings("Selling Settings", {"allow_multiple_items": 1})
-	def test_discounted_quantity_on_a_free_item_rule(self):
+	def test_discounted_quantity_on_a_free_item_rule(self) -> None:
 		# Issue #6: buy 1, get 1 free (recursive: one per unit bought) gives at most 3 free units.
 		rule = make_rule(
 			price_or_product_discount="Product",
@@ -446,7 +446,7 @@ class TestRuleAllotment(FrappeTestCase):
 		self.assertEqual(sum(row.qty for row in so.items if row.is_free_item), 3)
 		self.assertFalse(rule.discounted_qty_order, "no unit order on a free-item rule")
 
-	def test_cap_free_items_drops_lines_past_the_cap(self):
+	def test_cap_free_items_drops_lines_past_the_cap(self) -> None:
 		rule = unsaved_rule(name="_T-Free", maximum_discounted_qty=2)
 		applied = '["_T-Free"]'
 		doc = unsaved_order(
@@ -464,22 +464,22 @@ class TestRuleAllotment(FrappeTestCase):
 		self.assertEqual([row.qty for row in doc.items], [2, 4])
 		self.assertFalse(cap_free_items(rule, doc))
 
-	def test_spread_amount(self):
+	def test_spread_amount(self) -> None:
 		rule = make_rule(rate_or_discount="Discount Amount", discount_amount=30, spread_discount_amount=30)
 		self.assertEqual((rule.discount_amount, rule.discount_percentage), (0, 0), "it replaces the rule's")
 		so = order(TWO_LINES)
 		self.assertEqual((unit_discounts(so), so.net_total), ([10, 5], 270))
 
-	def test_spread_amount_at_most_the_lines(self):
+	def test_spread_amount_at_most_the_lines(self) -> None:
 		make_rule(spread_discount_amount=500)
 		self.assertEqual(order(TWO_LINES).net_total, 0)
 
-	def test_spread_amount_with_a_discounted_quantity(self):
+	def test_spread_amount_with_a_discounted_quantity(self) -> None:
 		make_rule(spread_discount_amount=30, maximum_discounted_qty=2, discounted_qty_order=DEAREST_FIRST)
 		so = order(TWO_LINES)
 		self.assertEqual((unit_discounts(so), so.net_total), ([15, 0], 270))
 
-	def test_fixed_price_set(self):
+	def test_fixed_price_set(self) -> None:
 		rule = make_rule(
 			discount_percentage=0,
 			fixed_price_set_qty=3,
@@ -492,7 +492,7 @@ class TestRuleAllotment(FrappeTestCase):
 		so = order(TWO_LINES)
 		self.assertEqual((unit_discounts(so), so.net_total), ([20, 5], 250))
 
-	def test_repeated_fixed_price_sets(self):
+	def test_repeated_fixed_price_sets(self) -> None:
 		rule = make_rule(
 			discount_percentage=0,
 			fixed_price_set_qty=2,
@@ -504,7 +504,7 @@ class TestRuleAllotment(FrappeTestCase):
 		rule.save()
 		self.assertEqual(order(TWO_LINES).net_total, 240, "two sets")
 
-	def test_every_selling_document(self):
+	def test_every_selling_document(self) -> None:
 		make_rule(maximum_discount_amount=15)
 		for doctype in ("Quotation", "Sales Invoice"):
 			doc = frappe.get_doc(
@@ -519,7 +519,7 @@ class TestRuleAllotment(FrappeTestCase):
 			)
 			self.assertEqual(doc.insert().get("net_total"), 285, doctype)
 
-	def test_invalid_limits(self):
+	def test_invalid_limits(self) -> None:
 		invalid: list[dict[str, object]] = [
 			{"maximum_discounted_qty": 2},
 			{"apply_on": "Transaction", "items": [], "spread_discount_amount": 5},
@@ -556,7 +556,7 @@ class TestRuleAllotment(FrappeTestCase):
 			with self.assertRaises(frappe.ValidationError, msg=str(fields)):
 				make_rule(**fields)
 
-	def test_pure_arithmetic(self):
+	def test_pure_arithmetic(self) -> None:
 		self.assertEqual(round_down(8.3333, 2), 8.33)
 		self.assertEqual(round_down(4.999999999999, 2), 5.0)
 		self.assertEqual(spread(30, [200, 100]), [20, 10])
@@ -565,7 +565,7 @@ class TestRuleAllotment(FrappeTestCase):
 		self.assertEqual(capped([20, 10], 15), [10, 5])
 		self.assertEqual(capped([20, 10], 0), [20, 10])
 
-	def test_patch_is_idempotent(self):
+	def test_patch_is_idempotent(self) -> None:
 		run_rule_limits_patch()
 		run_rule_limits_patch()
 		run_discounted_qty_patch()
@@ -586,18 +586,18 @@ class TestRuleAllotment(FrappeTestCase):
 
 
 class TestRuleEnforcement(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_eligible_transaction_rule_kept(self):
+	def test_eligible_transaction_rule_kept(self) -> None:
 		make_rule(apply_on="Transaction", items=[], eligible_customer_groups=[{"customer_group": OWN_GROUP}])
 		so = order()
 		self.assertEqual((so.additional_discount_percentage, so.grand_total), (10, 900))
 
-	def test_transaction_amount_rule_taken_off(self):
+	def test_transaction_amount_rule_taken_off(self) -> None:
 		make_rule(
 			apply_on="Transaction",
 			items=[],
@@ -609,7 +609,7 @@ class TestRuleEnforcement(FrappeTestCase):
 		so = order()
 		self.assertEqual((so.discount_amount, so.grand_total), (0, 1000))
 
-	def test_gave(self):
+	def test_gave(self) -> None:
 		amount = unsaved_rule(rate_or_discount="Discount Amount", discount_amount=100)
 		self.assertTrue(gave(amount, unsaved_order(discount_amount=100)))
 		self.assertFalse(gave(amount, unsaved_order(discount_amount=100, additional_discount_percentage=5)))
@@ -617,11 +617,11 @@ class TestRuleEnforcement(FrappeTestCase):
 			gave(unsaved_rule(rate_or_discount="Rate", rate=10), unsaved_order(discount_amount=10))
 		)
 
-	def test_allot_without_paid_lines(self):
+	def test_allot_without_paid_lines(self) -> None:
 		doc = unsaved_order({"item_code": ITEM, "is_free_item": 1, "qty": 1}, {"item_code": ITEM, "qty": 0})
 		self.assertFalse(allot(unsaved_rule(), doc.items))
 
-	def test_skips_a_deleted_rule_and_an_item_rows_transaction_rule(self):
+	def test_skips_a_deleted_rule_and_an_item_rows_transaction_rule(self) -> None:
 		# Neither reaches a real document: a rule deleted after ERPNext applied it, and a transaction rule's name on
 		# a line. A third, ineligible rule is taken off a document with no payment schedule.
 		transaction = make_rule(apply_on="Transaction", items=[], title="_Test Rule Limits Transaction")
@@ -640,7 +640,7 @@ class TestRuleEnforcement(FrappeTestCase):
 			enforce(doc)
 		totals.assert_called_once_with()
 
-	def test_remove_reapplies_the_other_rules(self):
+	def test_remove_reapplies_the_other_rules(self) -> None:
 		taken, kept = make_rule(title="_Test Rule Limits Taken"), make_rule(title="_Test Rule Limits Kept")
 		# A product rule left on the line gives no price discount, so it is kept but not reapplied.
 		product = make_rule(
@@ -670,7 +670,7 @@ class TestRuleEnforcement(FrappeTestCase):
 		self.assertEqual(paid.discount_percentage, 10)
 		self.assertEqual(applied_rule_names(paid.pricing_rules), [kept.name, product.name])
 
-	def test_order_without_a_limited_quantity_is_cleared(self):
+	def test_order_without_a_limited_quantity_is_cleared(self) -> None:
 		rule = make_rule(discounted_qty_order=CHEAPEST_FIRST)
 		self.assertFalse(rule.discounted_qty_order)
 
@@ -685,14 +685,14 @@ class TestCartRuleLimits(StoreCartTestCase):
 		cart = cast("SellingDocument", frappe.get_last_doc("Quotation", {"order_type": "Shopping Cart"}))
 		return cart.items[0]
 
-	def test_cart_leaves_out_a_rule_for_other_groups(self):
+	def test_cart_leaves_out_a_rule_for_other_groups(self) -> None:
 		rule = make_rule(eligible_customer_groups=[{"customer_group": OTHER_GROUP}])
 		self.assertEqual(self.cart_line().discount_amount, 0)
 		rule.append("eligible_customer_groups", {"customer_group": OWN_GROUP})
 		rule.save()
 		self.assertEqual(self.cart_line().discount_amount, 1)
 
-	def test_cart_refuses_a_code_for_other_groups(self):
+	def test_cart_refuses_a_code_for_other_groups(self) -> None:
 		rule = make_rule(
 			apply_on="Transaction",
 			items=[],

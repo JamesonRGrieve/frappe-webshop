@@ -22,7 +22,7 @@ from webshop.webshop.shopping_cart.product_info import get_product_info_for_webs
 if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 
-test_dependencies = ["Item", "Price List", "Customer Group"]
+test_dependencies: list[str] = ["Item", "Price List", "Customer Group"]
 
 ITEM = "_Test Item"
 EXPECTED = getdate(add_days(nowdate(), 30))
@@ -34,7 +34,7 @@ def stock(in_stock: int, is_stock_item: int = 1) -> SimpleNamespace:
 
 
 class TestPreorders(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		run_preorders_patch()
 		settings = frappe.get_doc("Webshop Settings")
@@ -57,12 +57,12 @@ class TestPreorders(FrappeTestCase):
 		)
 		frappe.local.shopping_cart_settings = None
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 		frappe.local.shopping_cart_settings = None
 		frappe.clear_document_cache("Webshop Settings", "Webshop Settings")
 
-	def test_the_patch_adds_the_fields(self):
+	def test_the_patch_adds_the_fields(self) -> None:
 		for doctype, fieldname in (
 			("Website Item", "allow_preorder"),
 			("Website Item", "preorder_available_on"),
@@ -72,7 +72,7 @@ class TestPreorders(FrappeTestCase):
 				frappe.db.exists("Custom Field", {"dt": doctype, "fieldname": fieldname}), doctype
 			)
 
-	def test_out_of_stock_it_sells_as_a_pre_order(self):
+	def test_out_of_stock_it_sells_as_a_pre_order(self) -> None:
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(0)):
 			self.assertTrue(is_preorder(ITEM))
 			self.assertEqual(mark_preorder({}, ITEM), {"preorder": True, "preorder_available_on": EXPECTED})
@@ -82,19 +82,19 @@ class TestPreorders(FrappeTestCase):
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(0, is_stock_item=0)):
 			self.assertFalse(is_preorder(ITEM))
 
-	def test_only_items_that_allow_it(self):
+	def test_only_items_that_allow_it(self) -> None:
 		frappe.db.set_value("Website Item", {"item_code": ITEM}, "allow_preorder", 0)
 		self.assertFalse(is_preorder(ITEM))
 		self.assertFalse(is_preorder(None))
 
-	def test_a_variant_follows_its_template(self):
+	def test_a_variant_follows_its_template(self) -> None:
 		with patch.object(preorder.frappe, "get_cached_value", return_value=ITEM):
 			terms = preorder_terms("_Test Preorder Variant")
 			self.assertEqual(terms.get("allow_preorder") if terms else None, 1)
 		with patch.object(preorder.frappe, "get_cached_value", return_value=None):
 			self.assertIsNone(preorder_terms("_Test Preorder Variant"))
 
-	def test_the_product_page_and_cards_are_told(self):
+	def test_the_product_page_and_cards_are_told(self) -> None:
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(0)):
 			info: Any = get_product_info_for_website(ITEM, skip_quotation_creation=True)
 			card = frappe._dict(item_code=ITEM, route="test-item")
@@ -102,7 +102,7 @@ class TestPreorders(FrappeTestCase):
 		self.assertTrue(info.product_info["preorder"])
 		self.assertTrue(card.preorder)
 
-	def test_cart_lines_are_flagged(self):
+	def test_cart_lines_are_flagged(self) -> None:
 		line = {"item_code": ITEM, "qty": 1}
 		cart = {"doctype": "Quotation", "order_type": "Shopping Cart", "items": [line]}
 		doc = cast("Quotation", frappe.get_doc(cart))
@@ -119,7 +119,7 @@ class TestPreorders(FrappeTestCase):
 		flag_preorder_lines(doc)
 		self.assertEqual(line.get("is_preorder"), 1)
 
-	def test_checkout_skips_the_stock_check_for_a_pre_order_line_only(self):
+	def test_checkout_skips_the_stock_check_for_a_pre_order_line_only(self) -> None:
 		quotation = frappe.get_doc(
 			{"doctype": "Quotation", "shipping_address_name": "_T-Address", "quotation_to": "Customer"}
 		)
@@ -147,7 +147,7 @@ class TestPreorders(FrappeTestCase):
 			cart.place_order()
 		checked.assert_called_once()
 
-	def test_the_hook_is_registered(self):
+	def test_the_hook_is_registered(self) -> None:
 		self.assertIn(
 			"webshop.webshop.preorders.preorder.flag_preorder_lines",
 			cast("dict[str, dict[str, list[str]]]", frappe.get_hooks("doc_events"))["Quotation"]["validate"],

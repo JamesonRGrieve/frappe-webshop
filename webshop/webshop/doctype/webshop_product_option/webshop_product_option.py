@@ -30,7 +30,7 @@ class WebshopProductOption(Document):
 		values: DF.Table[WebshopProductOptionValue]
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		if self.option_type == "Select":
 			names = [row.value for row in self.values]
 			if not names:

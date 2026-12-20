@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 	from frappe.model.document import Document
 	from webshop.webshop.discounts.fields import LimitedCouponCode, LimitedPricingRule
 
-test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
+test_dependencies: list[str] = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
 ALICE, BOB = "_Test Coupon Alice", "_Test Coupon Bob"
 
@@ -143,33 +143,33 @@ def invoice(customer: str, code: str, submit: bool = True) -> "SalesInvoice":
 
 
 class TestCouponLimits(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_customer(ALICE, "alice@example.com")
 		make_customer(BOB, "bob@elsewhere.test")
 		self.rule = make_rule()
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
 	# eligibility
-	def test_eligible_customers(self):
+	def test_eligible_customers(self) -> None:
 		make_code("_TFORALICE", self.rule, eligible_customers=[{"customer": ALICE}])
 		order(ALICE, "_TFORALICE")
 		with self.assertRaises(CouponNotEligibleError):
 			order(BOB, "_TFORALICE", submit=False)
 
-	def test_eligible_emails_by_customer_email(self):
+	def test_eligible_emails_by_customer_email(self) -> None:
 		make_code("_TEXAMPLE", self.rule, eligible_emails="*@Example.com")
 		order(ALICE, "_TEXAMPLE")
 		with self.assertRaises(CouponNotEligibleError):
 			order(BOB, "_TEXAMPLE", submit=False)
 
-	def test_eligible_emails_by_contact_email(self):
+	def test_eligible_emails_by_contact_email(self) -> None:
 		make_code("_TEXAMPLE", self.rule, eligible_emails="bob@example.com")
 		order(BOB, "_TEXAMPLE", contact_email="bob@example.com")
 
-	def test_customers_and_emails_must_both_hold(self):
+	def test_customers_and_emails_must_both_hold(self) -> None:
 		make_code(
 			"_TBOTH", self.rule, eligible_customers=[{"customer": BOB}], eligible_emails="*@example.com"
 		)
@@ -178,7 +178,7 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponNotEligibleError):
 			order(ALICE, "_TBOTH", submit=False)
 
-	def test_quotation_is_checked(self):
+	def test_quotation_is_checked(self) -> None:
 		make_code("_TFORALICE", self.rule, eligible_customers=[{"customer": ALICE}])
 		quotation = frappe.get_doc(
 			{
@@ -193,7 +193,7 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponNotEligibleError):
 			quotation.insert()
 
-	def test_eligible_emails_are_normalised_and_checked(self):
+	def test_eligible_emails_are_normalised_and_checked(self) -> None:
 		code = make_code(
 			"_TEMAILS", self.rule, eligible_emails=" A@Example.com \n\n*@example.org\na@example.com"
 		)
@@ -202,21 +202,21 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			code.save()
 
-	def test_email_patterns(self):
+	def test_email_patterns(self) -> None:
 		self.assertTrue(email_matches("*@example.com", "a.b@example.com"))
 		self.assertTrue(email_matches("a@example.com", "a@example.com"))
 		self.assertFalse(email_matches("*@example.com", "a@example.com.evil"))
 		self.assertFalse(email_matches("a.b@example.com", "axb@example.com"))
 
 	# per-customer limits
-	def test_once_per_customer(self):
+	def test_once_per_customer(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		order(ALICE, "_TONCE")
 		with self.assertRaises(CouponLimitReachedError):
 			order(ALICE, "_TONCE", submit=False)
 		order(BOB, "_TONCE")
 
-	def test_limit_of_several_uses(self):
+	def test_limit_of_several_uses(self) -> None:
 		make_code("_TTWICE", self.rule, maximum_use_per_customer=2)
 		order(ALICE, "_TTWICE")
 		invoice(ALICE, "_TTWICE")
@@ -224,7 +224,7 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponLimitReachedError):
 			invoice(ALICE, "_TTWICE", submit=False)
 
-	def test_draft_holds_no_use_but_is_checked_on_submit(self):
+	def test_draft_holds_no_use_but_is_checked_on_submit(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		first = order(ALICE, "_TONCE", submit=False)
 		second = order(ALICE, "_TONCE", submit=False)
@@ -232,12 +232,12 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponLimitReachedError):
 			second.submit()
 
-	def test_cancelled_order_gives_its_use_back(self):
+	def test_cancelled_order_gives_its_use_back(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		order(ALICE, "_TONCE").cancel()
 		order(ALICE, "_TONCE")
 
-	def test_invoice_of_an_order_is_the_orders_use(self):
+	def test_invoice_of_an_order_is_the_orders_use(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		so = order(ALICE, "_TONCE")
 		si = make_sales_invoice(str(so.name))
@@ -245,7 +245,7 @@ class TestCouponLimits(FrappeTestCase):
 		si.submit()
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
 
-	def test_return_is_neither_a_use_nor_checked(self):
+	def test_return_is_neither_a_use_nor_checked(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		si = invoice(ALICE, "_TONCE")
 		credit = make_sales_return(str(si.name))
@@ -254,14 +254,14 @@ class TestCouponLimits(FrappeTestCase):
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
 
 	# POS Invoices (issue #3)
-	def test_pos_invoice_is_a_use(self):
+	def test_pos_invoice_is_a_use(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		stored("POS Invoice", ALICE, "_TONCE")
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
 		with self.assertRaises(CouponLimitReachedError):
 			order(ALICE, "_TONCE", submit=False)
 
-	def test_pos_invoice_is_checked(self):
+	def test_pos_invoice_is_checked(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		order(ALICE, "_TONCE")
 		with self.assertRaises(CouponLimitReachedError):
@@ -270,25 +270,25 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponNotEligibleError):
 			enforce_coupon_limits.execute(pos_invoice(BOB, "_TFORALICE"))
 
-	def test_pos_invoice_hook_is_registered(self):
+	def test_pos_invoice_hook_is_registered(self) -> None:
 		doc_events = cast("dict[str, dict[str, list[str]]]", frappe.get_hooks("doc_events"))
 		self.assertIn(
 			"webshop.webshop.crud_events.sales_document.enforce_coupon_limits.execute",
 			doc_events["POS Invoice"]["validate"],
 		)
 
-	def test_pos_return_is_not_a_use(self):
+	def test_pos_return_is_not_a_use(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		stored("POS Invoice", ALICE, "_TONCE", is_return=1)
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 0)
 
-	def test_pos_invoice_of_an_order_is_the_orders_use(self):
+	def test_pos_invoice_of_an_order_is_the_orders_use(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		so = order(ALICE, "_TONCE")
 		stored("POS Invoice", ALICE, "_TONCE", sales_order=so.name)
 		self.assertEqual(customer_uses(ALICE, ["_TONCE"]), 1)
 
-	def test_consolidated_invoice_is_neither_a_use_nor_checked(self):
+	def test_consolidated_invoice_is_neither_a_use_nor_checked(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		stored("POS Invoice", ALICE, "_TONCE")
 		stored("Sales Invoice", ALICE, "_TONCE", is_consolidated=1)
@@ -297,7 +297,7 @@ class TestCouponLimits(FrappeTestCase):
 		consolidated.update({"customer": ALICE, "coupon_code": "_TONCE", "is_consolidated": 1})
 		enforce_coupon_limits.execute(consolidated)
 
-	def test_rule_limit_counts_every_code(self):
+	def test_rule_limit_counts_every_code(self) -> None:
 		rule = make_rule(title="_Test Rule Wide Limit", maximum_use_per_customer=1)
 		make_code("_TCODEA", rule)
 		make_code("_TCODEB", rule)
@@ -305,7 +305,7 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponLimitReachedError):
 			order(ALICE, "_TCODEB", submit=False)
 
-	def test_limit_needs_a_customer(self):
+	def test_limit_needs_a_customer(self) -> None:
 		make_code("_TONCE", self.rule, maximum_use_per_customer=1)
 		lead = frappe.get_doc({"doctype": "Lead", "lead_name": "_Test Coupon Lead"}).insert()
 		quotation = frappe.get_doc(
@@ -321,11 +321,11 @@ class TestCouponLimits(FrappeTestCase):
 		with self.assertRaises(CouponNotEligibleError):
 			quotation.insert()
 
-	def test_automatic_rule_may_have_a_limit(self):
+	def test_automatic_rule_may_have_a_limit(self) -> None:
 		rule = make_rule(title="_Test Automatic Limit", coupon_code_based=0, maximum_use_per_customer=1)
 		self.assertEqual(rule.maximum_use_per_customer, 1)
 
-	def test_patch_is_idempotent(self):
+	def test_patch_is_idempotent(self) -> None:
 		run_discount_limits_patch()
 		run_discount_limits_patch()
 		for doctype in ("Coupon Code", "Pricing Rule"):
@@ -342,16 +342,16 @@ class TestCartCouponLimits(StoreCartTestCase):
 		code.save()
 		return code
 
-	def test_cart_takes_an_eligible_email(self):
+	def test_cart_takes_an_eligible_email(self) -> None:
 		self.store_code(eligible_emails="*@example.com")
 		self.assertEqual(apply_in_store(STORE_A, "_TCARTLIMIT").coupon_code, "_TCARTLIMIT - " + STORE_A)
 
-	def test_cart_refuses_an_ineligible_email(self):
+	def test_cart_refuses_an_ineligible_email(self) -> None:
 		self.store_code(eligible_emails="someone@elsewhere.test")
 		with self.assertRaises(CouponNotEligibleError):
 			apply_in_store(STORE_A, "_TCARTLIMIT")
 
-	def test_cart_refuses_a_spent_code(self):
+	def test_cart_refuses_a_spent_code(self) -> None:
 		self.store_code(maximum_use_per_customer=1)
 		customer = str(apply_in_store(STORE_A, "_TCARTLIMIT").party_name)
 		frappe.set_user("Administrator")

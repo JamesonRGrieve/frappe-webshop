@@ -5,5 +5,5 @@ sites (a store's are in its own schema). Idempotent."""
 from webshop.webshop.abandoned_carts.fields import add_abandoned_cart_fields
 
 
-def execute():
+def execute() -> None:
 	add_abandoned_cart_fields()

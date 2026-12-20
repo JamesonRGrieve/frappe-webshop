@@ -5,5 +5,5 @@ unique index on ``coupon_code`` dropped) on existing sites. Idempotent."""
 from webshop.webshop.store import scope_coupon_codes_to_stores
 
 
-def execute():
+def execute() -> None:
 	scope_coupon_codes_to_stores()

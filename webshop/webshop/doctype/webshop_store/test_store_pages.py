@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from webshop.webshop.doctype.website_item.website_item import WebsiteItem
 
-test_dependencies = ["Price List", "Customer Group", "Currency Exchange", "Item", "Item Group"]
+test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchange", "Item", "Item Group"]
 
 STORE = "_Test Store Pages"
 ITEM = "_Test Item"
@@ -49,18 +49,18 @@ def same(rows: list[Any]) -> list[Any]:
 
 
 class TestStorePages(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.store = make_store(
 			STORE, "_Test Company", PRICE_LIST, enable_checkout=0, listing_intro="<p>Coming soon</p>"
 		)
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 		frappe.local.shopping_cart_settings = None
 
-	def test_order_page_checkout_is_the_orders_store(self):
+	def test_order_page_checkout_is_the_orders_store(self) -> None:
 		from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 
 		quotation: Quotation = cast("Quotation", make_quotation(company="_Test Company", do_not_submit=True))
@@ -81,7 +81,7 @@ class TestStorePages(FrappeTestCase):
 		self.assertEqual(context.enabled_checkout, 7)
 		self.assertEqual(store_settings.call_args.args[1:], ("Quotation", quotation.name))
 
-	def test_payment_lands_where_the_orders_store_says(self):
+	def test_payment_lands_where_the_orders_store_says(self) -> None:
 		request = PaymentRequest(
 			{"doctype": "Payment Request", "reference_doctype": "Sales Order", "reference_name": "_T-SO"}
 		)
@@ -92,7 +92,7 @@ class TestStorePages(FrappeTestCase):
 			self.assertIsNone(request.on_payment_authorized("Completed"))
 		self.assertEqual(store_settings.call_args.args[1:], ("Sales Order", "_T-SO"))
 
-	def test_gateway_account_is_the_orders_stores(self):
+	def test_gateway_account_is_the_orders_stores(self) -> None:
 		args = attrs(order_type="Shopping Cart", dt="Sales Order", dn="_T-SO")
 		with (
 			patch(
@@ -104,7 +104,7 @@ class TestStorePages(FrappeTestCase):
 			PaymentRequest.get_gateway_details(args)
 		self.assertEqual(store_settings.call_args.args[1:], ("Sales Order", "_T-SO"))
 
-	def test_place_order_carries_the_store_and_its_terms(self):
+	def test_place_order_carries_the_store_and_its_terms(self) -> None:
 		def submit() -> None:
 			raise Stop
 
@@ -121,7 +121,7 @@ class TestStorePages(FrappeTestCase):
 			("_Test Company", STORE, "Ship it in"),
 		)
 
-	def test_price_list_currency_change_revalidates_its_stores(self):
+	def test_price_list_currency_change_revalidates_its_stores(self) -> None:
 		doc = attrs(name=PRICE_LIST, currency="_T-NEW")
 		doc.is_new = lambda: False
 		doc.get_doc_before_save = lambda: attrs(currency="_T-OLD")
@@ -132,7 +132,7 @@ class TestStorePages(FrappeTestCase):
 			check_impact_on_cart.execute(doc)
 		validate.assert_called()
 
-	def test_price_list_without_a_currency_change_leaves_its_stores(self):
+	def test_price_list_without_a_currency_change_leaves_its_stores(self) -> None:
 		doc = attrs(name=PRICE_LIST, currency="INR")
 		doc.is_new = lambda: False
 		doc.get_doc_before_save = lambda: attrs(currency="INR")
@@ -140,7 +140,7 @@ class TestStorePages(FrappeTestCase):
 			check_impact_on_cart.execute(doc)
 		validate.assert_not_called()
 
-	def test_item_group_page_of_a_single_store_site_is_cached_and_translated(self):
+	def test_item_group_page_of_a_single_store_site_is_cached_and_translated(self) -> None:
 		context = attrs()
 		group = frappe.get_doc("Item Group", "_Test Item Group")
 		with (
@@ -151,7 +151,7 @@ class TestStorePages(FrappeTestCase):
 		self.assertNotIn("no_cache", context)
 		translate.assert_called_once_with(group, context)
 
-	def test_item_group_page_is_not_cached_across_stores(self):
+	def test_item_group_page_is_not_cached_across_stores(self) -> None:
 		context = attrs()
 		group = frappe.get_doc("Item Group", "_Test Item Group")
 		with (
@@ -165,7 +165,7 @@ class TestStorePages(FrappeTestCase):
 	def web_item(self) -> WebsiteItem:
 		return cast("WebsiteItem", frappe.get_doc("Website Item", website_item_of(ITEM)))
 
-	def test_product_page_is_not_cached_across_stores(self):
+	def test_product_page_is_not_cached_across_stores(self) -> None:
 		item = self.web_item()
 		item.set("webshop_store", STORE)
 		context = attrs()
@@ -177,7 +177,7 @@ class TestStorePages(FrappeTestCase):
 			item.get_context(context)
 		self.assertEqual(context.no_cache, 1)
 
-	def test_product_page_of_a_single_store_site_may_be_cached(self):
+	def test_product_page_of_a_single_store_site_may_be_cached(self) -> None:
 		context = attrs()
 		with (
 			patch.object(website_item, "get_current_store", return_value=None),
@@ -188,7 +188,7 @@ class TestStorePages(FrappeTestCase):
 			self.web_item().get_context(context)
 		self.assertNotIn("no_cache", context)
 
-	def test_product_page_metatags_link_at_the_hosts_path(self):
+	def test_product_page_metatags_link_at_the_hosts_path(self) -> None:
 		item = self.web_item()
 		item.set("description", "<p>A test item</p>")
 		context = attrs(route="products/test-item", website_image=None)
@@ -197,7 +197,7 @@ class TestStorePages(FrappeTestCase):
 		route.assert_called_once_with("products/test-item")
 		self.assertTrue(context.metatags.url.endswith("/test-item"))
 
-	def test_listing_shows_the_stores_intro(self):
+	def test_listing_shows_the_stores_intro(self) -> None:
 		context = attrs()
 		with (
 			patch.object(all_products, "ProductFiltersBuilder", MagicMock()),
@@ -206,20 +206,20 @@ class TestStorePages(FrappeTestCase):
 			all_products.get_context(context)
 		self.assertEqual(context.listing_intro, "<p>Coming soon</p>")
 
-	def test_category_tabs_link_at_the_hosts_paths(self):
+	def test_category_tabs_link_at_the_hosts_paths(self) -> None:
 		with patch.object(shop_by_category, "public_routes", side_effect=same) as routes:
 			records: Any = shop_by_category.get_category_records(["item_group"])
 		routes.assert_called_once()
 		self.assertIsInstance(records["item_group"], list)
 
-	def test_wishlist_links_at_the_hosts_paths(self):
+	def test_wishlist_links_at_the_hosts_paths(self) -> None:
 		if not frappe.db.exists("Wishlist", "Administrator"):
 			frappe.get_doc({"doctype": "Wishlist", "user": "Administrator"}).insert(ignore_permissions=True)
 		with patch.object(wishlist, "public_routes", side_effect=same) as routes:
 			self.assertIsInstance(wishlist.get_wishlist_items(), list)
 		routes.assert_called_once()
 
-	def test_sql_search_with_no_store_searches_every_item(self):
+	def test_sql_search_with_no_store_searches_every_item(self) -> None:
 		with patch.object(product_search, "get_current_store", return_value=None):
 			self.assertIsInstance(product_search.get_product_data(search="_Test", limit=5), list)
 
@@ -235,7 +235,7 @@ def redis(docs: Sequence[object] = (), suggestions: Sequence[object] = ()) -> Ma
 
 
 class TestStoreRedisearch(FrappeTestCase):
-	def test_redisearch_results_keep_only_the_stores_items(self):
+	def test_redisearch_results_keep_only_the_stores_items(self) -> None:
 		docs = [
 			SimpleNamespace(name="_T-IN", ranking=1, route="in"),
 			SimpleNamespace(name="_T-OUT", ranking=2, route="out"),
@@ -251,7 +251,7 @@ class TestStoreRedisearch(FrappeTestCase):
 				results: Any = product_search.product_search("test item")["results"]
 			self.assertEqual([row["name"] for row in results], expected)
 
-	def test_category_suggestions_link_at_the_hosts_paths(self):
+	def test_category_suggestions_link_at_the_hosts_paths(self) -> None:
 		payload = SimpleNamespace(payload='{"name": "_T-Group", "route": "t-group"}')
 		with (
 			patch.object(product_search, "is_redisearch_enabled", return_value=True),

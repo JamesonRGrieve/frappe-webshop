@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 		WebshopShippingDiscountZone,
 	)
 
-test_dependencies = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
+test_dependencies: list[str] = ["Customer", "Item", "Price List", "Customer Group", "Currency Exchange"]
 
 COMPANY = "_Test Company"  # ERPNext's test company, in INR
 SHIPPING_ACCOUNT = "_Test Account Shipping Charges - _TC"
@@ -138,52 +138,52 @@ def order(shipping_rule: str = FLAT, items: list[Line] | None = None, **fields: 
 
 
 class TestShippingDiscounts(FrappeTestCase):
-	def setUp(self):
+	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_shipping_rule(FLAT)
 		make_shipping_rule(OTHER)
 		# 0 to 999 costs 30 to ship, 1000 and over 100
 		make_shipping_rule(BANDED, "Net Total", bands=[(0, 999, 30), (1000, 0, 100)])
 
-	def tearDown(self):
+	def tearDown(self) -> None:
 		frappe.db.rollback()
 
-	def test_no_discount_keeps_the_charge(self):
+	def test_no_discount_keeps_the_charge(self) -> None:
 		self.assertEqual(shipping_charge(order()), FLAT_CHARGE)
 
-	def test_free_shipping(self):
+	def test_free_shipping(self) -> None:
 		make_rule("Free Shipping")
 		so = order()
 		self.assertEqual(shipping_charge(so), 0)
 		self.assertEqual(so.grand_total, so.net_total)
 
-	def test_percentage_and_its_cap(self):
+	def test_percentage_and_its_cap(self) -> None:
 		rule = make_rule("Percentage", 50)
 		self.assertEqual(shipping_charge(order()), 25)
 		rule.shipping_discount_cap = 10
 		rule.save()
 		self.assertEqual(shipping_charge(order()), 40)
 
-	def test_amount_never_below_nothing(self):
+	def test_amount_never_below_nothing(self) -> None:
 		rule = make_rule("Amount", 20)
 		self.assertEqual(shipping_charge(order()), 30)
 		rule.shipping_discount_value = 80
 		rule.save()
 		self.assertEqual(shipping_charge(order()), 0)
 
-	def test_maximum_shipping_charge(self):
+	def test_maximum_shipping_charge(self) -> None:
 		rule = make_rule("Free Shipping", max_shipping_charge=40)
 		self.assertEqual(shipping_charge(order()), FLAT_CHARGE)
 		rule.max_shipping_charge = 60
 		rule.save()
 		self.assertEqual(shipping_charge(order()), 0)
 
-	def test_limited_to_shipping_rules(self):
+	def test_limited_to_shipping_rules(self) -> None:
 		make_rule("Free Shipping", shipping_discount_rules=[{"shipping_rule": OTHER}])
 		self.assertEqual(shipping_charge(order(FLAT)), FLAT_CHARGE)
 		self.assertEqual(shipping_charge(order(OTHER)), 0)
 
-	def test_limited_to_zones(self):
+	def test_limited_to_zones(self) -> None:
 		address = frappe.get_doc(
 			{
 				"doctype": "Address",
@@ -206,7 +206,7 @@ class TestShippingDiscounts(FrappeTestCase):
 		rule.save()
 		self.assertEqual(shipping_charge(order(shipping_address_name=address.name)), 0)
 
-	def test_limited_to_items_discounts_their_share(self):
+	def test_limited_to_items_discounts_their_share(self) -> None:
 		make_rule("Free Shipping", shipping_discount_items=[{"item_code": "_Test Item"}])
 		lines: list[Line] = [
 			{"item_code": "_Test Item", "qty": 10, "rate": 100, "warehouse": "_Test Warehouse - _TC"},
@@ -218,11 +218,11 @@ class TestShippingDiscounts(FrappeTestCase):
 		self.assertEqual(shipping_charge(order(BANDED, lines[:1])), 0)
 		self.assertEqual(shipping_charge(order(BANDED, lines[1:])), 30)
 
-	def test_limited_to_item_groups(self):
+	def test_limited_to_item_groups(self) -> None:
 		make_rule("Free Shipping", shipping_discount_items=[{"item_group": "All Item Groups"}])
 		self.assertEqual(shipping_charge(order()), 0)
 
-	def test_coupon_rule_needs_its_code(self):
+	def test_coupon_rule_needs_its_code(self) -> None:
 		rule = make_rule("Free Shipping", coupon_code_based=1)
 		frappe.get_doc(
 			{
@@ -236,20 +236,20 @@ class TestShippingDiscounts(FrappeTestCase):
 		self.assertEqual(shipping_charge(order()), FLAT_CHARGE)
 		self.assertEqual(shipping_charge(order(coupon_code="_TFREESHIP")), 0)
 
-	def test_rule_conditions_must_be_met(self):
+	def test_rule_conditions_must_be_met(self) -> None:
 		make_rule("Free Shipping", min_amt=5000)
 		self.assertEqual(shipping_charge(order()), FLAT_CHARGE)
 
-	def test_disabled_rule_gives_nothing(self):
+	def test_disabled_rule_gives_nothing(self) -> None:
 		make_rule("Free Shipping", disable=1)
 		self.assertEqual(shipping_charge(order()), FLAT_CHARGE)
 
-	def test_largest_discount_alone(self):
+	def test_largest_discount_alone(self) -> None:
 		make_rule("Percentage", 20)
 		make_rule("Amount", 30)
 		self.assertEqual(shipping_charge(order()), 20)
 
-	def test_item_rule_applied_to_an_item(self):
+	def test_item_rule_applied_to_an_item(self) -> None:
 		make_rule("Free Shipping", apply_on="Item Code", items=[{"item_code": "_Test Item"}])
 		self.assertEqual(shipping_charge(order()), 0)
 		other: list[Line] = [
@@ -257,13 +257,13 @@ class TestShippingDiscounts(FrappeTestCase):
 		]
 		self.assertEqual(shipping_charge(order(items=other)), FLAT_CHARGE)
 
-	def test_discount_value_fits_its_kind(self):
+	def test_discount_value_fits_its_kind(self) -> None:
 		for kind, value in (("Percentage", 0), ("Percentage", 150), ("Amount", 0)):
 			with self.assertRaises(frappe.ValidationError):
 				make_rule(kind, value)
 		self.assertEqual(make_rule("Free Shipping", 5).shipping_discount_value, 0)
 
-	def test_every_selling_document(self):
+	def test_every_selling_document(self) -> None:
 		make_rule("Free Shipping")
 		for doctype in SHIPPING_DOCTYPES:
 			doc = frappe.get_doc(
@@ -310,19 +310,19 @@ class TestShippingDiscountEdges(FrappeTestCase):
 	set outside validation, a document with no shipping address, and the charge for the other lines by net total,
 	by net weight and in another currency."""
 
-	def test_buying_rule_or_no_charge_kept(self):
+	def test_buying_rule_or_no_charge_kept(self) -> None:
 		buying, selling = FakeShippingRule(shipping_rule_type="Buying"), FakeShippingRule()
 		self.assertEqual(discounted_charge(buying, unsaved_order(), 50), 50)
 		self.assertEqual(discounted_charge(selling, unsaved_order(), 0), 0)
 
-	def test_unknown_discount_kind_gives_nothing(self):
+	def test_unknown_discount_kind_gives_nothing(self) -> None:
 		rule = unsaved_rule(shipping_discount="Something else", shipping_discount_value=10)
 		self.assertEqual(discount_off(rule, FakeShippingRule(name=FLAT), unsaved_order(), 50.0), 0.0)
 
-	def test_no_shipping_address_ships_nowhere(self):
+	def test_no_shipping_address_ships_nowhere(self) -> None:
 		self.assertFalse(ships_to([zone("Canada")], unsaved_order()))
 
-	def test_charge_without_by_net_total_and_weight(self):
+	def test_charge_without_by_net_total_and_weight(self) -> None:
 		doc = unsaved_order(
 			{"item_code": "A", "base_net_amount": 30, "total_weight": 2},
 			{"item_code": "B", "base_net_amount": 20, "total_weight": 3},
@@ -334,12 +334,12 @@ class TestShippingDiscountEdges(FrappeTestCase):
 		self.assertEqual(charge_without(by_total, doc, NoItems()), 50)
 		self.assertEqual(charge_without(by_weight, doc, NoItems()), 5)
 
-	def test_charge_without_in_the_documents_currency(self):
+	def test_charge_without_in_the_documents_currency(self) -> None:
 		doc = unsaved_order({"item_code": "A"}, currency="USD", company=COMPANY, conversion_rate=3)
 		fixed = FakeShippingRule(calculate_based_on="Fixed", shipping_amount=100)
 		self.assertEqual(charge_without(fixed, doc, NoItems()), 33.33)
 
-	def test_charge_without_on_a_hooked_basis_asks_the_hook(self):
+	def test_charge_without_on_a_hooked_basis_asks_the_hook(self) -> None:
 		doc = unsaved_order({"item_code": "A"}, {"item_code": "B"}, currency="INR", company=COMPANY)
 		calls: list[list[SellingLine]] = []
 
@@ -356,7 +356,7 @@ class TestShippingDiscountEdges(FrappeTestCase):
 				self.assertEqual(charge_without(rule, doc, NoItems()), 12.5)
 		self.assertEqual(calls, [doc.items, doc.items])
 
-	def test_charge_without_on_a_hooked_basis_without_the_hook_refuses(self):
+	def test_charge_without_on_a_hooked_basis_without_the_hook_refuses(self) -> None:
 		doc = unsaved_order({"item_code": "A"}, currency="INR", company=COMPANY)
 		rule = FakeShippingRule(name="R", calculate_based_on="Table Rate", shipping_amount=999)
 		with patch("frappe.get_hooks", return_value=[]), self.assertRaises(frappe.ValidationError):
@@ -364,7 +364,7 @@ class TestShippingDiscountEdges(FrappeTestCase):
 
 
 class TestCartShippingDiscount(StoreCartTestCase):
-	def test_cart_charges_discounted_shipping(self):
+	def test_cart_charges_discounted_shipping(self) -> None:
 		make_shipping_rule(FLAT)
 		make_rule("Percentage", 50)
 		with patch(STORE_RESOLVERS[0], return_value=STORE_A), patch(STORE_RESOLVERS[1], return_value=STORE_A):
