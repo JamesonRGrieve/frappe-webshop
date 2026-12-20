@@ -138,7 +138,7 @@ class TestWebsiteItemStores(FrappeTestCase):
 
 	def test_a_further_store_s_cart_takes_it_and_an_unrelated_store_s_refuses_it(self) -> None:
 		if not frappe.db.exists("User", CART_USER):
-			user = frappe.get_doc(
+			made = frappe.get_doc(
 				{
 					"doctype": "User",
 					"user_type": "Website User",
@@ -147,7 +147,8 @@ class TestWebsiteItemStores(FrappeTestCase):
 					"first_name": "Multi Store Cart",
 				}
 			).insert(ignore_permissions=True)
-			cast("User", user).add_roles("Customer")
+			user: User = cast("User", made)
+			user.add_roles("Customer")
 		frappe.set_user(CART_USER)
 		with on_store(OUTLET):
 			update_cart(ITEM, 1)
