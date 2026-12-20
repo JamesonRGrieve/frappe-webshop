@@ -33,6 +33,7 @@ payments = ">=0.0.1,<17.0.0"
 
 # fork (ratchets): strict typing, measured only on the fork's own lines (tools/ci.sh FORK_BASE, tools/ratchet.py).
 [tool.basedpyright]
+extraPaths = [".", "tools"]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
 include = ["webshop", "tools"]
