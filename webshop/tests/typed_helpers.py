@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 	from erpnext.accounts.doctype.subscription.subscription import Subscription
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from frappe.model.document import Document
+	from webshop.webshop.doctype.override_doctype.item_group import WebshopItemGroup
 	from webshop.webshop.doctype.website_item.website_item import MetatagsContext, WebsiteItem
 
 
@@ -72,6 +73,12 @@ def item_page_context(item: "Document", context: object) -> None:
 	cast("Callable[[object], None]", page.get_context)(context)
 
 
+def category_page_context(group: "Document", context: object) -> None:
+	"""The Item Group's page context builder, which the fork's override adds."""
+	page: WebshopItemGroup = cast("WebshopItemGroup", group)
+	cast("Callable[[object], None]", page.get_context)(context)
+
+
 def item_metatags(item: "Document", context: "MetatagsContext") -> None:
 	"""The Website Item's metatags, written onto ``context``."""
 	cast("WebsiteItem", item).set_metatags(context)
@@ -84,7 +91,9 @@ def new_website_item(item: "Document") -> list[str]:
 
 def apply_coupon_code(code: str, referral_sales_partner: str | None) -> "Quotation":
 	"""The cart's quotation with ``code`` applied."""
-	return cast("Callable[[str, str | None], Quotation]", cart.apply_coupon_code)(code, referral_sales_partner)
+	return cast("Callable[[str, str | None], Quotation]", cart.apply_coupon_code)(
+		code, referral_sales_partner
+	)
 
 
 def product_info_of(item_code: str) -> ProductInfoOfItem:
@@ -95,9 +104,10 @@ def product_info_of(item_code: str) -> ProductInfoOfItem:
 
 def add_display_details(card: frappe._dict[str, str]) -> None:
 	"""Add the price, stock and flags of the item ``card`` stands for."""
-	cast("Callable[[list[frappe._dict[str, str]], list[object], list[str]], object]", ProductQuery().add_display_details)(
-		[card], [], []
-	)
+	cast(
+		"Callable[[list[frappe._dict[str, str]], list[object], list[str]], object]",
+		ProductQuery().add_display_details,
+	)([card], [], [])
 
 
 def listed_items() -> ListedItems:

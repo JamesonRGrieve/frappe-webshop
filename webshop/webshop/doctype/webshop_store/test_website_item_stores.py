@@ -24,6 +24,7 @@ from webshop.webshop.store import sells_in_store, store_website_items
 if TYPE_CHECKING:
 	from unittest.mock import AsyncMock, MagicMock, _patch
 
+	from frappe.core.doctype.user.user import User
 	from frappe.model.document import Document
 
 test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchange", "Item"]
@@ -137,7 +138,7 @@ class TestWebsiteItemStores(FrappeTestCase):
 
 	def test_a_further_store_s_cart_takes_it_and_an_unrelated_store_s_refuses_it(self) -> None:
 		if not frappe.db.exists("User", CART_USER):
-			frappe.get_doc(
+			user = frappe.get_doc(
 				{
 					"doctype": "User",
 					"user_type": "Website User",
@@ -145,7 +146,8 @@ class TestWebsiteItemStores(FrappeTestCase):
 					"send_welcome_email": 0,
 					"first_name": "Multi Store Cart",
 				}
-			).insert(ignore_permissions=True).add_roles("Customer")
+			).insert(ignore_permissions=True)
+			cast("User", user).add_roles("Customer")
 		frappe.set_user(CART_USER)
 		with on_store(OUTLET):
 			update_cart(ITEM, 1)

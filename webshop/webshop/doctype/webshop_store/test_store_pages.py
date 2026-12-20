@@ -14,6 +14,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from webshop.templates.pages import order, product_search, wishlist
 from webshop.tests.typed_helpers import (
+	category_page_context,
 	category_records,
 	category_suggestions,
 	gateway_details,
@@ -163,7 +164,7 @@ class TestStorePages(FrappeTestCase):
 			patch.object(item_group, "is_multi_store", return_value=False),
 			patch.object(item_group, "translate_category") as translate,
 		):
-			group.get_context(context)
+			category_page_context(group, context)
 		self.assertNotIn("no_cache", context)
 		translate.assert_called_once_with(group, context)
 
@@ -175,7 +176,7 @@ class TestStorePages(FrappeTestCase):
 			patch.object(item_group, "ProductFiltersBuilder", side_effect=Stop),
 			self.assertRaises(Stop),
 		):
-			group.get_context(context)
+			category_page_context(group, context)
 		self.assertEqual(context.no_cache, 1)
 
 	def web_item(self) -> Document:
