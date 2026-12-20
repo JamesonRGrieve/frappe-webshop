@@ -1,7 +1,12 @@
+from typing import TYPE_CHECKING, cast
+
 import frappe
 from frappe import _
 
 from webshop.webshop.store import get_current_store, sells_in_store
+
+if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation_item.quotation_item import QuotationItem
 
 
 def execute(doc, method=None):
@@ -18,25 +23,25 @@ def execute(doc, method=None):
 		return name if name and (not store or sells_in_store(name, store)) else None
 
 	for item in doc.items:
-		has_web_item = store_web_item(item.item_code)
+		row: QuotationItem = cast("QuotationItem", item)
+		item_code = cast("str", row.item_code)
+		has_web_item = store_web_item(item_code)
 
 		# If variant is unpublished but template is published: valid
-		template = frappe.get_cached_value("Item", item.item_code, "variant_of")
+		template = frappe.get_cached_value("Item", item_code, "variant_of")
 		if template and not has_web_item:
-			has_web_item = store_web_item(template)
+			has_web_item = store_web_item(cast("str", template))
 
 		if store and not has_web_item:
 			frappe.throw(
-				_("Row #{0}: Item {1} is not sold in this store").format(
-					item.idx, frappe.bold(item.item_code)
-				),
+				_("Row #{0}: Item {1} is not sold in this store").format(row.idx, frappe.bold(item_code)),
 				title=_("Unavailable Item"),
 			)
 
 		if not has_web_item and not webshop_settings.allow_non_website_items_in_cart_quotation:
 			frappe.throw(
 				_("Row #{0}: Item {1} must have a Website Item for Shopping Cart Quotations").format(
-					item.idx, frappe.bold(item.item_code)
+					row.idx, frappe.bold(item_code)
 				),
 				title=_("Unpublished Item"),
 			)

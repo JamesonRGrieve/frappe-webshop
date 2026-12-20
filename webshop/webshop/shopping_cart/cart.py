@@ -134,7 +134,7 @@ def place_order():
 	cart_settings = get_shopping_cart_settings()
 	quotation.company = cart_settings.company
 	# fork (multi-store): the store taking the order, carried to the Sales Order
-	quotation.webshop_store = cart_settings.get("webshop_store")
+	quotation.set("webshop_store", cart_settings.get("webshop_store"))
 	apply_store_terms(quotation, cart_settings)  # fork (multi-store): the store's order terms
 
 	quotation.flags.ignore_permissions = True
@@ -411,7 +411,7 @@ def _get_cart_quotation(party: "Document | None" = None) -> "Quotation":  # fork
 
 	cart_settings = get_shopping_cart_settings()
 	filters = {
-		"party_name": party.name,
+		"party_name": cast("Document", party).name,
 		"contact_email": frappe.session.user,
 		"order_type": "Shopping Cart",
 		"docstatus": 0,
@@ -447,7 +447,7 @@ def _get_cart_quotation(party: "Document | None" = None) -> "Quotation":  # fork
 			}
 		)
 
-		apply_store_terms(qdoc, cart_settings)  # fork (multi-store): shown in the cart
+		apply_store_terms(cast("Quotation", qdoc), cart_settings)  # fork (multi-store): shown in the cart
 		qdoc.contact_person = frappe.db.get_value("Contact", {"email_id": frappe.session.user})
 		qdoc.contact_email = frappe.session.user
 

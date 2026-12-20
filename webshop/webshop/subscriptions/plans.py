@@ -381,7 +381,7 @@ def deliver_renewal(doc: "Document", _method: str | None = None) -> str | None:
 		return None
 	order = frappe.get_doc("Sales Order", str(order_name))
 	warehouses = {row.item_code: row.warehouse for row in cast("PlanDocument", order).items if row.warehouse}
-	note = cast("DeliveryNote", make_delivery_note(invoice.name))
+	note: DeliveryNote = make_delivery_note(cast("str", invoice.name))
 	for field in ("shipping_address_name", "shipping_address", "customer_address", "address_display"):
 		if order.get(field):
 			note.set(field, order.get(field))

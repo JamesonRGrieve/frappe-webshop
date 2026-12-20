@@ -5,12 +5,15 @@ leaving composite lines alone, a draft losing one line losing the group, and the
 page and the print format."""
 
 import json
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
 from erpnext.selling.doctype.quotation.test_quotation import make_quotation
-from frappe.tests.utils import FrappeTestCase, change_settings
+from frappe.tests import utils as frappe_test_utils
+from frappe.tests.utils import FrappeTestCase
 from webshop.patches.add_composites import execute as run_composites_patch
 from webshop.webshop.composites import composite
 from webshop.webshop.composites.fields import COMPOSITE_ID, COMPOSITE_ITEM, UNIT_QTY
@@ -23,6 +26,9 @@ if TYPE_CHECKING:
 	from webshop.webshop.composites.fields import CompositeDocument, CompositeLine
 
 test_dependencies: list[str] = ["Item", "Price List", "Customer Group", "Customer"]
+change_settings: Callable[..., AbstractContextManager[object]] = cast(
+	"Callable[..., AbstractContextManager[object]]", frappe_test_utils.change_settings
+)
 
 PC = "_Test Composite PC"
 BASE = "_Test Item"

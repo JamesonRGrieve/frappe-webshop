@@ -1,6 +1,8 @@
 # Copyright (c) 2021, Frappe Technologies Pvt. Ltd. and Contributors
 # License: GNU General Public License v3. See license.txt
 
+from typing import cast
+
 import frappe
 from frappe.utils import flt
 
@@ -33,7 +35,8 @@ class ProductQuery:
 		# fork (multi-store): a store's host lists only that store's Website Items (its own and those that
 		# list it among their further stores); a store selling nothing matches no name
 		if self.settings.get("webshop_store"):
-			self.filters.append(["name", "in", store_website_items(self.settings.webshop_store) or [""]])
+			stores = store_website_items(self.settings.webshop_store) or [""]
+			self.filters.append(cast("list[str | int]", ["name", "in", stores]))
 		self.fields = [
 			"web_item_name",
 			"name",
