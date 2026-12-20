@@ -17,6 +17,7 @@ from webshop.tests.typed_helpers import (
 	category_records,
 	category_suggestions,
 	gateway_details,
+	item_metatags,
 	item_page_context,
 	page_context,
 	payment_authorized,
@@ -36,7 +37,8 @@ from webshop.webshop.shopping_cart import cart
 
 if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
-	from webshop.webshop.doctype.website_item.website_item import MetatagsContext, WebsiteItem
+	from frappe.model.document import Document
+	from webshop.webshop.doctype.website_item.website_item import MetatagsContext
 
 test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchange", "Item", "Item Group"]
 
@@ -115,7 +117,7 @@ class TestStorePages(FrappeTestCase):
 			) as store_settings,
 			self.assertRaises(Stop),
 		):
-			gateway_details(PaymentRequest, args)
+			gateway_details(args)
 		self.assertEqual(store_settings.call_args.args[1:], ("Sales Order", "_T-SO"))
 
 	def test_place_order_carries_the_store_and_its_terms(self) -> None:
@@ -176,8 +178,8 @@ class TestStorePages(FrappeTestCase):
 			group.get_context(context)
 		self.assertEqual(context.no_cache, 1)
 
-	def web_item(self) -> WebsiteItem:
-		return cast("WebsiteItem", frappe.get_doc("Website Item", website_item_of(ITEM)))
+	def web_item(self) -> Document:
+		return frappe.get_doc("Website Item", website_item_of(ITEM))
 
 	def test_product_page_is_not_cached_across_stores(self) -> None:
 		item = self.web_item()
@@ -206,11 +208,12 @@ class TestStorePages(FrappeTestCase):
 		item = self.web_item()
 		item.set("description", "<p>A test item</p>")
 		context = attrs(route="products/test-item", website_image=None)
+		page: MetatagsContext = cast("MetatagsContext", context)
 		with patch.object(website_item, "public_route", return_value="test-item") as route:
-			item.set_metatags(cast("MetatagsContext", context))
+			item_metatags(item, page)
 		route.assert_called_once_with("products/test-item")
 		metatags = cast("frappe._dict[str, str]", context.metatags)
-		self.assertTrue(metatags.url.endswith("/test-item"))
+		self.assertTrue(cast("str", metatags.url).endswith("/test-item"))
 
 	def test_listing_shows_the_stores_intro(self) -> None:
 		context = attrs()

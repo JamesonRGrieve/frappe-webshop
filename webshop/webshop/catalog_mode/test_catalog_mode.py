@@ -62,7 +62,7 @@ class TestCatalogMode(FrappeTestCase):
 
 	def test_a_catalog_only_item_is_marked(self) -> None:
 		self.assertTrue(is_catalog_only(ITEM))
-		self.assertEqual(mark_catalog_only({}, ITEM), {"catalog_only": True})
+		self.assertEqual(mark_catalog_only(cast("dict[str, object]", {}), ITEM), {"catalog_only": True})
 		frappe.db.set_value("Website Item", {"item_code": ITEM}, "catalog_only", 0)
 		self.assertFalse(is_catalog_only(ITEM))
 		self.assertFalse(is_catalog_only(None))

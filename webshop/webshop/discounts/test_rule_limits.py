@@ -409,7 +409,10 @@ class TestRuleAllotment(FrappeTestCase):
 	def test_discounted_quantity(self) -> None:
 		rule = make_rule(maximum_discounted_qty=2, discounted_qty_order=CHEAPEST_FIRST)
 		self.assertEqual(order(TWO_LINES).net_total, 290)
-		nets: tuple[tuple[Literal["Dearest First", "Each Line"], int], ...] = ((DEAREST_FIRST, 280), (EACH_LINE, 270))
+		nets: tuple[tuple[Literal["Dearest First", "Each Line"], int], ...] = (
+			(DEAREST_FIRST, 280),
+			(EACH_LINE, 270),
+		)
 		for units, net in nets:
 			rule.discounted_qty_order = units
 			rule.save()

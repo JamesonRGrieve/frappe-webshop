@@ -74,10 +74,10 @@ class TestPreorders(FrappeTestCase):
 	def test_out_of_stock_it_sells_as_a_pre_order(self) -> None:
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(0)):
 			self.assertTrue(is_preorder(ITEM))
-			self.assertEqual(mark_preorder({}, ITEM), {"preorder": True, "preorder_available_on": EXPECTED})
+			self.assertEqual(mark_preorder(cast("dict[str, object]", {}), ITEM), {"preorder": True, "preorder_available_on": EXPECTED})
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(1)):
 			self.assertFalse(is_preorder(ITEM))
-			self.assertEqual(mark_preorder({}, ITEM), {"preorder": False, "preorder_available_on": None})
+			self.assertEqual(mark_preorder(cast("dict[str, object]", {}), ITEM), {"preorder": False, "preorder_available_on": None})
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(0, is_stock_item=0)):
 			self.assertFalse(is_preorder(ITEM))
 

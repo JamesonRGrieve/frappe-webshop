@@ -276,5 +276,6 @@ class TestPortal(FrappeTestCase):
 		with patch.object(portal.frappe, "has_website_permission", return_value=True):
 			page_context(page, context)
 		self.assertEqual(
-			(cast("SalesOrder", context["order"]).name, len(cast("list[object]", context["lines"]))), (so.name, 1)
+			(cast("SalesOrder", context["order"]).name, len(cast("list[object]", context["lines"]))),
+			(so.name, 1),
 		)

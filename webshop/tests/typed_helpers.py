@@ -12,6 +12,7 @@ import frappe
 from frappe.tests import utils as frappe_test_utils
 from webshop.templates.pages import product_search, wishlist
 from webshop.webshop.crud_events.price_list import check_impact_on_cart
+from webshop.webshop.doctype.override_doctype.payment_request import PaymentRequest
 from webshop.webshop.doctype.website_item import website_item
 from webshop.webshop.product_data_engine.query import ProductQuery
 from webshop.webshop.shopping_cart import cart, product_info
@@ -20,8 +21,7 @@ if TYPE_CHECKING:
 	from erpnext.accounts.doctype.subscription.subscription import Subscription
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from frappe.model.document import Document
-	from webshop.webshop.doctype.override_doctype.payment_request import PaymentRequest
-	from webshop.webshop.doctype.website_item.website_item import WebsiteItem
+	from webshop.webshop.doctype.website_item.website_item import MetatagsContext, WebsiteItem
 
 
 class Results(TypedDict):
@@ -58,17 +58,23 @@ def price_list_impact(doc: object) -> None:
 	cast("Callable[[object], None]", check_impact_on_cart.execute)(doc)
 
 
-def payment_authorized(request: "PaymentRequest", status: str) -> str | None:
-	return cast("Callable[[str], str | None]", request.on_payment_authorized)(status)
+def payment_authorized(request: "Document", status: str) -> str | None:
+	authorized = cast("PaymentRequest", request).on_payment_authorized
+	return cast("Callable[[str], str | None]", authorized)(status)
 
 
-def gateway_details(request: type["PaymentRequest"], args: object) -> object:
-	return cast("Callable[[object], object]", request.get_gateway_details)(args)
+def gateway_details(args: object) -> object:
+	return cast("Callable[[object], object]", PaymentRequest.get_gateway_details)(args)
 
 
-def item_page_context(item: "WebsiteItem", context: object) -> None:
+def item_page_context(item: "Document", context: object) -> None:
 	"""The Website Item's page context builder."""
-	cast("Callable[[object], None]", item.get_context)(context)
+	cast("Callable[[object], None]", cast("WebsiteItem", item).get_context)(context)
+
+
+def item_metatags(item: "Document", context: "MetatagsContext") -> None:
+	"""The Website Item's metatags, written onto ``context``."""
+	cast("WebsiteItem", item).set_metatags(context)
 
 
 def new_website_item(item: "Document") -> list[str]:
@@ -87,9 +93,9 @@ def product_info_of(item_code: str) -> ProductInfoOfItem:
 	return found(item_code, skip_quotation_creation=True)
 
 
-def add_display_details(card: frappe._dict[str, object]) -> None:
+def add_display_details(card: frappe._dict[str, str]) -> None:
 	"""Add the price, stock and flags of the item ``card`` stands for."""
-	cast("Callable[[list[frappe._dict[str, object]], list[object], list[str]], object]", ProductQuery().add_display_details)(
+	cast("Callable[[list[frappe._dict[str, str]], list[object], list[str]], object]", ProductQuery().add_display_details)(
 		[card], [], []
 	)
 

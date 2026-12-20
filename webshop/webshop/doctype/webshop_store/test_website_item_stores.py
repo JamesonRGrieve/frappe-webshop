@@ -24,7 +24,7 @@ from webshop.webshop.store import sells_in_store, store_website_items
 if TYPE_CHECKING:
 	from unittest.mock import AsyncMock, MagicMock, _patch
 
-	from webshop.webshop.doctype.website_item.website_item import WebsiteItem
+	from frappe.model.document import Document
 
 test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchange", "Item"]
 
@@ -61,6 +61,7 @@ class on_store:
 
 
 class TestWebsiteItemStores(FrappeTestCase):
+	web_item: "Document"
 	web_item_name: str
 
 	def setUp(self) -> None:
@@ -87,9 +88,7 @@ class TestWebsiteItemStores(FrappeTestCase):
 					"price_list_rate": 10,
 				}
 			).insert()
-		self.web_item: WebsiteItem = cast(
-			"WebsiteItem", frappe.get_doc("Website Item", website_item_of(ITEM))
-		)
+		self.web_item = frappe.get_doc("Website Item", website_item_of(ITEM))
 		self.web_item.update(
 			{"published": 1, "webshop_store": HUB, "additional_stores": [{"webshop_store": OUTLET}]}
 		)
