@@ -808,7 +808,7 @@ def apply_coupon_code(applied_code, applied_referral_sales_partner):
 	coupon_list = frappe.get_all(
 		"Coupon Code",
 		filters={"coupon_code": applied_code},
-		or_filters=coupon_store_filters(get_shopping_cart_settings().get("webshop_store")),
+		or_filters=coupon_store_filters(cast("str | None", get_shopping_cart_settings().get("webshop_store"))),
 	)
 	if not coupon_list:
 		frappe.throw(_("Please enter a valid coupon code"))

@@ -28,6 +28,8 @@ from webshop.webshop.emails.fields import ABANDONED_CART_FIELD, ABANDONED_CART_T
 from webshop.webshop.emails.mail import render, store_name
 
 if TYPE_CHECKING:
+	from datetime import datetime
+
 	from frappe.database.database import Row
 
 CART = "Shopping Cart"
@@ -94,7 +96,8 @@ def sign(cart: str, expires: int) -> str:
 
 def restore_token(cart: str, days: int) -> str:
 	"""``cart`` and its expiry (``days`` from now), signed."""
-	expires = int(add_to_date(now_datetime(), days=days).timestamp())
+	until: datetime = cast("datetime", add_to_date(now_datetime(), days=days))
+	expires = int(until.timestamp())
 	return f"{cart}|{expires}|{sign(cart, expires)}"
 
 

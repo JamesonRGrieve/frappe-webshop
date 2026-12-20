@@ -1,6 +1,8 @@
 # Copyright (c) 2015, Frappe Technologies Pvt. Ltd. and Contributors
 # License: GNU General Public License v3. See license.txt
 
+from typing import cast
+
 import frappe
 from frappe import _
 
@@ -27,10 +29,12 @@ def get_context(context):
 
 	# fork (multi-store): checkout is per store; the order says which store took it
 	context.enabled_checkout = get_document_store_settings(
-		frappe.get_doc("Webshop Settings"), frappe.form_dict.doctype, frappe.form_dict.name
+		frappe.get_doc("Webshop Settings"), cast("str", frappe.form_dict.doctype), frappe.form_dict.name
 	).enable_checkout
 	# fork (shipment tracking): the order's shipments, carrier and tracking
-	context.shipments = document_shipments(frappe.form_dict.doctype, frappe.form_dict.name)
+	context.shipments = document_shipments(
+		cast("str", frappe.form_dict.doctype), cast("str", frappe.form_dict.name)
+	)
 
 	default_print_format = frappe.db.get_value(
 		"Property Setter",

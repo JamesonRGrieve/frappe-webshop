@@ -1,3 +1,5 @@
+from typing import cast
+
 import frappe
 from erpnext.accounts.doctype.payment_request.payment_request import (
 	PaymentRequest as OriginalPaymentRequest,
@@ -23,7 +25,7 @@ class PaymentRequest(OriginalPaymentRequest):
 
 		# fork (multi-store): the store the order was placed through decides where a paid customer lands
 		cart_settings = get_document_store_settings(
-			frappe.get_doc("Webshop Settings"), self.reference_doctype, self.reference_name
+			frappe.get_doc("Webshop Settings"), cast("str", self.reference_doctype), self.reference_name
 		)
 
 		if not cart_settings.enabled:

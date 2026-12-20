@@ -172,7 +172,7 @@ def is_eligible(rule: LimitedPricingRule, doc: SellingDocument, customer: str | 
 
 def customer_lineage(customer: str) -> set[str]:
 	"""The customer's group and every group above it."""
-	group: str | None = frappe.get_cached_value("Customer", customer, "customer_group")
+	group: str | None = cast("str | None", frappe.get_cached_value("Customer", customer, "customer_group"))
 	if not group:
 		return set()
 	ancestors: list[str] = get_ancestors_of("Customer Group", group)

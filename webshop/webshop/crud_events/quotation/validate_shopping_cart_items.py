@@ -13,7 +13,7 @@ def execute(doc, method=None):
 	# that list it among their further stores
 	store = get_current_store()
 
-	def store_web_item(item_code):
+	def store_web_item(item_code: str):
 		name = frappe.db.exists("Website Item", {"item_code": item_code})
 		return name if name and (not store or sells_in_store(name, store)) else None
 
