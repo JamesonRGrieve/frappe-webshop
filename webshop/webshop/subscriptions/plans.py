@@ -97,7 +97,7 @@ def offered_plans(item_code: str) -> list[WebshopSellingPlan]:
 
 def subscription_plan(selling_plan: str) -> Plan | None:
 	"""The ERPNext Subscription Plan behind ``selling_plan`` (a name)."""
-	name = frappe.get_cached_value("Webshop Selling Plan", selling_plan, "subscription_plan")
+	name = cast("str", frappe.get_cached_value("Webshop Selling Plan", selling_plan, "subscription_plan"))
 	row = frappe.db.get_value("Subscription Plan", name, SUBSCRIPTION_PLAN_FIELDS, as_dict=True)
 	return (
 		Plan(

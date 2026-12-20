@@ -2,7 +2,7 @@
 """Fork (pre-orders, issue #7): which items sell as pre-orders now, and the cart lines' flag."""
 
 from collections.abc import MutableMapping
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import frappe
 from webshop.webshop.preorders.fields import ALLOW_PREORDER, AVAILABLE_ON, IS_PREORDER
@@ -12,6 +12,13 @@ if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from frappe.database.database import FieldValue, Row
 	from frappe.model.document import Document
+
+
+class StockLevel(Protocol):
+	"""The two answers of ``get_web_item_qty_in_stock`` that pre-orders read."""
+
+	in_stock: int
+	is_stock_item: int | None
 
 
 def preorder_terms(item_code: str) -> "Row | None":
@@ -30,7 +37,7 @@ def is_preorder(item_code: str | None) -> bool:
 	terms = preorder_terms(item_code) if item_code else None
 	if not (terms and terms.get(ALLOW_PREORDER)):
 		return False
-	stock: Any = get_web_item_qty_in_stock(item_code, "website_warehouse")
+	stock: StockLevel = cast("StockLevel", get_web_item_qty_in_stock(item_code, "website_warehouse"))
 	return bool(stock.is_stock_item and not stock.in_stock)
 
 
