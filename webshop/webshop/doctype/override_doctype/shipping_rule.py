@@ -5,6 +5,7 @@ document's Pricing Rules give (``webshop.webshop.discounts.shipping``)."""
 from typing import TYPE_CHECKING, cast
 
 from erpnext.accounts.doctype.shipping_rule.shipping_rule import ShippingRule
+from frappe.model.document import Document
 from webshop.webshop.discounts.shipping import discounted_charge
 
 if TYPE_CHECKING:
@@ -13,7 +14,8 @@ if TYPE_CHECKING:
 
 
 class WebshopShippingRule(ShippingRule):
-	def add_shipping_rule_to_tax_table(self, doc: SellingDocument, shipping_amount: float) -> None:
+	def add_shipping_rule_to_tax_table(self, doc: Document, shipping_amount: float) -> None:
 		rule: ChargingRule = cast("ChargingRule", self)
-		charge = discounted_charge(rule, doc, shipping_amount)
+		selling: SellingDocument = cast("SellingDocument", doc)
+		charge = discounted_charge(rule, selling, shipping_amount)
 		super().add_shipping_rule_to_tax_table(doc, charge)

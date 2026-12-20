@@ -197,7 +197,7 @@ class TestReturns(FrappeTestCase):
 		row = FakeLine(so_detail="a", qty=-5, conversion_factor=2)
 		other = FakeLine(so_detail="b", qty=-5, conversion_factor=1)
 		ret = FakeReturn([row, other])
-		wanted = {"a": 7}
+		wanted: dict[str, float] = {"a": 7}
 		self.assertIs(returns.take_back(ret, wanted), ret)
 		self.assertEqual((ret.items, row.qty, row.stock_qty, wanted), ([row], -5, -10, {"a": 2}))
 		self.assertIsNone(returns.take_back(FakeReturn([other]), {"a": 1}))
@@ -261,12 +261,12 @@ class TestPortal(FrappeTestCase):
 		so = order()
 		deliver(so)
 		frappe.set_user("Guest")
-		frappe.form_dict.order = so.name
+		frappe.form_dict.order = cast("str", so.name)
 		with self.assertRaises(frappe.Redirect):
 			get_context({})
 		self.assertIn("redirect-to=", frappe.local.flags.redirect_location)
 		frappe.set_user(USER)
-		frappe.form_dict.order = so.name  # set_user starts a fresh form_dict
+		frappe.form_dict.order = cast("str", so.name)  # set_user starts a fresh form_dict
 		context: dict[str, Any] = {}
 		with patch.object(portal.frappe, "has_website_permission", return_value=True):
 			get_context(context)

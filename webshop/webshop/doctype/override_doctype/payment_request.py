@@ -53,8 +53,9 @@ class PaymentRequest(OriginalPaymentRequest):
 			return super().get_gateway_details(args)
 
 		# fork (multi-store): each store has its own gateway account; the order says which store
+		order_args: frappe._dict[str, str | None] = cast("frappe._dict[str, str | None]", args)
 		cart_settings = get_document_store_settings(
-			frappe.get_doc("Webshop Settings"), args.get("dt"), args.get("dn")
+			frappe.get_doc("Webshop Settings"), cast("str", order_args.get("dt")), order_args.get("dn")
 		)
 		gateway_account = cart_settings.payment_gateway_account
 		return super().get_payment_gateway_account(gateway_account)

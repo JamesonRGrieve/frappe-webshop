@@ -226,8 +226,8 @@ def remove(rule: LimitedPricingRule, rows: list["SellingLine"], doc: SellingDocu
 		if row.is_free_item:
 			continue
 		remaining = [name for name in applied_rule_names(row.pricing_rules) if name != rule.name]
-		details = frappe._dict(discount_percentage=0.0, discount_amount=0.0)
-		pricing = frappe._dict(
+		details: frappe._dict[str, object] = frappe._dict(discount_percentage=0.0, discount_amount=0.0)
+		pricing: frappe._dict[str, object] = frappe._dict(
 			price_list_rate=row.price_list_rate,
 			currency=doc.currency,
 			uom=row.uom,

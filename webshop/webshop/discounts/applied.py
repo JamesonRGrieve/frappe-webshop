@@ -16,7 +16,10 @@ from erpnext.accounts.doctype.pricing_rule.utils import (
 )
 
 if TYPE_CHECKING:
+	from collections.abc import Mapping, Sequence
+
 	from frappe.database.database import Row
+	from frappe.model.document import Document
 	from webshop.webshop.discounts.fields import LimitedPricingRule, SellingDocument, SellingLine
 
 
@@ -25,14 +28,16 @@ def transaction_rules(doc: SellingDocument, condition: str) -> list[str]:
 	meets, as ERPNext selects transaction rules (``apply_pricing_rule_on_transaction``)."""
 	values: dict[str, object] = {}
 	matching = f"`tabPricing Rule`.apply_on = 'Transaction' and {condition}"
-	conditions: str = get_other_conditions(matching, values, doc)
+	args: Mapping[str, object] = cast("Mapping[str, object]", doc)
+	conditions: str = get_other_conditions(matching, values, args)
 	found = frappe.db.sql(
 		f"select `tabPricing Rule`.* from `tabPricing Rule` where {conditions} and `tabPricing Rule`.disable = 0",
 		values,
 		as_dict=True,
 	)
 	by_qty: list[Row] = filter_pricing_rules_for_qty_amount(doc.total_qty, doc.total, found)
-	rules: list[Row] = filter_pricing_rule_based_on_condition(by_qty, doc)
+	document: Document = cast("Document", doc)
+	rules: Sequence[Row] = filter_pricing_rule_based_on_condition(by_qty, document)
 	return [str(rule["name"]) for rule in rules]
 
 
