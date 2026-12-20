@@ -1,6 +1,8 @@
 # Copyright (c) 2021, Frappe Technologies Pvt. Ltd. and Contributors
 # License: GNU General Public License v3. See license.txt
 
+from typing import cast
+
 import frappe
 from erpnext.utilities.product import get_price
 
@@ -83,8 +85,10 @@ def get_product_info_for_website(item_code, skip_quotation_creation=False):
 			if item:
 				product_info["qty"] = item[0].qty
 
-	mark_catalog_only(product_info, item_code)  # fork (catalog mode): no add-to-cart for it
-	mark_preorder(product_info, item_code)  # fork (pre-orders): out of stock, it may sell as a pre-order
+	# fork (catalog mode): no add-to-cart for it
+	mark_catalog_only(cast("dict[str, object]", product_info), cast("str | None", item_code))
+	# fork (pre-orders): out of stock, it may sell as a pre-order
+	mark_preorder(cast("dict[str, object]", product_info), cast("str | None", item_code))
 	return frappe._dict({"product_info": product_info, "cart_settings": cart_settings})
 
 

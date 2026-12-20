@@ -4,7 +4,7 @@ the status flow, restocking on Received (return Delivery Notes) and the credit n
 
 import importlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Literal, cast
 from unittest.mock import patch
 
 import frappe
@@ -14,6 +14,7 @@ from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_invoice
 from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.data import flt
+from webshop.tests.typed_helpers import page_context
 from webshop.webshop.returns import portal, returns
 from webshop.webshop.returns.returns import REQUEST, ReturnLine
 
@@ -54,7 +55,11 @@ def invoice(dn: "DeliveryNote") -> "SalesInvoice":
 
 def request(so: "SalesOrder", qty: float, status: str = "Requested") -> "WebshopReturnRequest":
 	doc = new_request(so, [{"sales_order_item": so.items[0].name, "qty": qty}]).insert()
-	for step in {"Approved": ["Approved"], "Received": ["Approved", "Received"]}.get(status, []):
+	steps: dict[str, list[Literal["Approved", "Received"]]] = {
+		"Approved": ["Approved"],
+		"Received": ["Approved", "Received"],
+	}
+	for step in steps.get(status, []):
 		doc.status = step
 		doc.save()
 	return doc
@@ -257,17 +262,19 @@ class TestPortal(FrappeTestCase):
 		self.assertEqual(frappe.local.response["location"], f"/orders/{so.name}")
 
 	def test_the_request_page(self) -> None:
-		get_context: Any = importlib.import_module("webshop.www.return-request.index").get_context
+		page = importlib.import_module("webshop.www.return-request.index")
 		so = order()
 		deliver(so)
 		frappe.set_user("Guest")
 		frappe.form_dict.order = cast("str", so.name)
 		with self.assertRaises(frappe.Redirect):
-			get_context({})
+			page_context(page, {})
 		self.assertIn("redirect-to=", frappe.local.flags.redirect_location)
 		frappe.set_user(USER)
 		frappe.form_dict.order = cast("str", so.name)  # set_user starts a fresh form_dict
-		context: dict[str, Any] = {}
+		context: dict[str, object] = {}
 		with patch.object(portal.frappe, "has_website_permission", return_value=True):
-			get_context(context)
-		self.assertEqual((context["order"].name, len(context["lines"])), (so.name, 1))
+			page_context(page, context)
+		self.assertEqual(
+			(cast("SalesOrder", context["order"]).name, len(cast("list[object]", context["lines"]))), (so.name, 1)
+		)

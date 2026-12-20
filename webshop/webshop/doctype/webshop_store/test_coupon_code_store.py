@@ -12,6 +12,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from webshop.patches.scope_coupon_codes_to_stores import execute as run_coupon_patch
+from webshop.tests.typed_helpers import apply_coupon_code, new_website_item
 
 # Imported before any test patches the resolver: Frappe imports doc_event modules lazily, and this one binds
 # get_current_store by name, so a first import inside patch(STORE_RESOLVERS[0]) would keep the mock for good and
@@ -19,8 +20,7 @@ from webshop.patches.scope_coupon_codes_to_stores import execute as run_coupon_p
 from webshop.webshop.crud_events.coupon_code import validate_store_unique
 from webshop.webshop.crud_events.quotation import validate_shopping_cart_items
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
-from webshop.webshop.doctype.website_item.website_item import make_website_item
-from webshop.webshop.shopping_cart.cart import apply_coupon_code, update_cart
+from webshop.webshop.shopping_cart.cart import update_cart
 from webshop.webshop.store import COUPON_TABLE, unique_code_index
 
 if TYPE_CHECKING:
@@ -57,7 +57,7 @@ def website_item_of(item_code: str) -> str:
 	web_item = frappe.db.get_value("Website Item", {"item_code": item_code})
 	if web_item:
 		return str(web_item)
-	made: list[str] = make_website_item(frappe.get_cached_doc("Item", item_code))
+	made = new_website_item(frappe.get_cached_doc("Item", item_code))
 	return made[0]
 
 

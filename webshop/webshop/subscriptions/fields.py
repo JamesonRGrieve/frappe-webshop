@@ -61,7 +61,7 @@ WEBSITE_ITEM_FIELDS = [
 	},
 ]
 
-LINE_FIELDS = [
+LINE_FIELDS: list[dict[str, str | int]] = [
 	{
 		"fieldname": LINE_PLAN,
 		"fieldtype": "Link",
@@ -73,7 +73,7 @@ LINE_FIELDS = [
 	},
 ]
 
-ORDER_LINE_FIELDS = [
+ORDER_LINE_FIELDS: list[dict[str, str | int]] = [
 	{
 		"fieldname": LINE_SUBSCRIPTION,
 		"fieldtype": "Link",

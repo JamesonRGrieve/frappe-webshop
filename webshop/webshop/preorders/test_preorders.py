@@ -4,20 +4,19 @@
 item doesn't, a variant follows its template, and checkout skips the stock check for a pre-order line only."""
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.data import add_days, getdate, nowdate
 from webshop.patches.add_preorders import execute as run_preorders_patch
+from webshop.tests.typed_helpers import add_display_details, product_info_of
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
 from webshop.webshop.preorders import preorder
 from webshop.webshop.preorders.fields import LINE_DOCTYPES
 from webshop.webshop.preorders.preorder import flag_preorder_lines, is_preorder, mark_preorder, preorder_terms
-from webshop.webshop.product_data_engine.query import ProductQuery
 from webshop.webshop.shopping_cart import cart
-from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
 
 if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
@@ -96,10 +95,10 @@ class TestPreorders(FrappeTestCase):
 
 	def test_the_product_page_and_cards_are_told(self) -> None:
 		with patch.object(preorder, "get_web_item_qty_in_stock", return_value=stock(0)):
-			info: Any = get_product_info_for_website(ITEM, skip_quotation_creation=True)
+			info = product_info_of(ITEM)
 			card = frappe._dict(item_code=ITEM, route="test-item")
-			ProductQuery().add_display_details([card], [], [])
-		self.assertTrue(info.product_info["preorder"])
+			add_display_details(card)
+		self.assertTrue(info["product_info"]["preorder"])
 		self.assertTrue(card.preorder)
 
 	def test_cart_lines_are_flagged(self) -> None:

@@ -12,6 +12,7 @@ import frappe
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.data import add_days, nowdate
+from webshop.tests.typed_helpers import apply_shipping_rule
 from webshop.webshop.discounts.shipping import (
 	ShippingItems,
 	charge_without,
@@ -27,7 +28,6 @@ from webshop.webshop.doctype.webshop_store.test_coupon_code_store import (
 	StoreCartTestCase,
 	make_cart,
 )
-from webshop.webshop.shopping_cart.cart import apply_shipping_rule
 
 if TYPE_CHECKING:
 	from erpnext.selling.doctype.sales_order.sales_order import SalesOrder

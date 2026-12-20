@@ -1,3 +1,4 @@
+from typing import cast
 from urllib.parse import quote
 
 import frappe
@@ -85,7 +86,8 @@ class WebshopItemGroup(ItemGroup, WebsiteGenerator):
 		context.title = self.website_title or self.name
 		context.name = self.name
 		context.item_group_name = self.item_group_name
-		translate_category(self, context)  # fork (languages): the category's text in the request's language
+		# fork (languages): the category's text in the request's language
+		translate_category(self, cast("frappe._dict[str, object]", context))
 
 		return context
 

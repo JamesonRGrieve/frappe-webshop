@@ -1,7 +1,7 @@
 # Copyright (c) 2021, Frappe Technologies Pvt. Ltd. and Contributors
 # License: GNU General Public License v3. See license.txt
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from frappe.utils import flt
@@ -13,6 +13,14 @@ from webshop.webshop.shopping_cart.product_info import get_product_info_for_webs
 from webshop.webshop.store import get_store_settings, public_route, store_website_items
 from webshop.webshop.translations.text import translate_rows  # fork (languages)
 from webshop.webshop.utils.product import get_non_stock_item_status
+
+if TYPE_CHECKING:
+
+	class ListedItem(frappe._dict[str, object]):
+		"""A Website Item row of the listing."""
+
+		item_code: str
+		route: str | None
 
 
 class ProductQuery:
@@ -234,7 +242,7 @@ class ProductQuery:
 
 	def add_display_details(self, result, discount_list, cart_items):
 		"""Add price and availability details in result."""
-		for item in result:
+		for item in cast("list[ListedItem]", result):
 			product_info = get_product_info_for_website(item.item_code, skip_quotation_creation=True).get(
 				"product_info"
 			)

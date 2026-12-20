@@ -5,17 +5,18 @@ lines, a discounted quantity, fixed-price sets), on Quotations, Sales Orders, Sa
 cart."""
 
 import json
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 from unittest.mock import patch
 
 import frappe
 from erpnext.selling.doctype.sales_order.sales_order import make_sales_invoice
 from erpnext.selling.doctype.sales_order.test_sales_order import make_sales_order
-from frappe.tests.utils import FrappeTestCase, change_settings
+from frappe.tests.utils import FrappeTestCase
 from webshop.patches.add_automatic_rule_limits import execute as run_automatic_rule_limits_patch
 from webshop.patches.add_promotional_scheme_limits import execute as run_promotional_scheme_limits_patch
 from webshop.patches.add_rule_limits import execute as run_rule_limits_patch
 from webshop.patches.cap_discounted_qty_on_every_rule import execute as run_discounted_qty_patch
+from webshop.tests.typed_helpers import change_settings
 from webshop.webshop.discounts import rule_limits
 from webshop.webshop.discounts.applied import applied_rule_names
 from webshop.webshop.discounts.coupon_limits import CouponNotEligibleError, rule_uses
@@ -408,7 +409,8 @@ class TestRuleAllotment(FrappeTestCase):
 	def test_discounted_quantity(self) -> None:
 		rule = make_rule(maximum_discounted_qty=2, discounted_qty_order=CHEAPEST_FIRST)
 		self.assertEqual(order(TWO_LINES).net_total, 290)
-		for units, net in ((DEAREST_FIRST, 280), (EACH_LINE, 270)):
+		nets: tuple[tuple[Literal["Dearest First", "Each Line"], int], ...] = ((DEAREST_FIRST, 280), (EACH_LINE, 270))
+		for units, net in nets:
 			rule.discounted_qty_order = units
 			rule.save()
 			self.assertEqual(order(TWO_LINES).net_total, net, units)
@@ -422,7 +424,12 @@ class TestRuleAllotment(FrappeTestCase):
 		rule = make_rule(
 			apply_on="Transaction", items=[], maximum_discounted_qty=2, discounted_qty_order=DEAREST_FIRST
 		)
-		for units, off in ((DEAREST_FIRST, 20), (CHEAPEST_FIRST, 10), (EACH_LINE, 30)):
+		offs: tuple[tuple[Literal["Dearest First", "Cheapest First", "Each Line"], int], ...] = (
+			(DEAREST_FIRST, 20),
+			(CHEAPEST_FIRST, 10),
+			(EACH_LINE, 30),
+		)
+		for units, off in offs:
 			rule.discounted_qty_order = units
 			rule.save()
 			so = order(TWO_LINES)

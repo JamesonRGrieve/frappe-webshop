@@ -5,7 +5,7 @@ from frappe.query_builder.functions import Coalesce
 from frappe.utils import getdate, nowdate
 
 
-def get_web_item_qty_in_stock(item_code, item_warehouse_field, warehouse=None):
+def get_web_item_qty_in_stock(item_code: str, item_warehouse_field: str, warehouse: str | None = None):
 	in_stock, stock_qty = 0, ""
 	template_item_code, is_stock_item = frappe.db.get_value(
 		"Item", item_code, ["variant_of", "is_stock_item"]

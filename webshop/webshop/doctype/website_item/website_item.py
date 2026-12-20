@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import json
+from typing import TYPE_CHECKING, Protocol
 
 import frappe
 from erpnext.utilities.product import get_price
@@ -32,6 +33,15 @@ from webshop.webshop.translations.text import translate_record  # fork (language
 from webshop.webshop.variant_selector.item_variants_cache import (
 	ItemVariantsCacheManager,
 )
+
+if TYPE_CHECKING:
+
+	class MetatagsContext(Protocol):
+		"""The page context ``set_metatags`` reads and fills."""
+
+		route: str
+		website_image: str | None
+		metatags: frappe._dict[str, str]
 
 
 class WebsiteItem(WebsiteGenerator):
@@ -300,7 +310,7 @@ class WebsiteItem(WebsiteGenerator):
 					if attr_value.attribute_value in attribute_values_available.get(attr.attribute, []):
 						values.append(attr_value.attribute_value)
 
-	def set_metatags(self, context):
+	def set_metatags(self, context: "MetatagsContext"):
 		context.metatags = frappe._dict({})
 
 		safe_description = frappe.utils.to_markdown(self.description)

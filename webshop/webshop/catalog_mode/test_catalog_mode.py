@@ -2,17 +2,16 @@
 """Catalog mode (fork, issue #8) against a real test site: a catalog-only Website Item is marked for the product
 page and the listing's cards, a variant follows its template, and the cart refuses it."""
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from webshop.patches.add_catalog_mode import execute as run_catalog_mode_patch
+from webshop.tests.typed_helpers import add_display_details, product_info_of
 from webshop.webshop.catalog_mode import catalog
 from webshop.webshop.catalog_mode.catalog import is_catalog_only, mark_catalog_only, refuse_catalog_items
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
-from webshop.webshop.product_data_engine.query import ProductQuery
-from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
 
 if TYPE_CHECKING:
 	from frappe.model.document import Document
@@ -75,10 +74,10 @@ class TestCatalogMode(FrappeTestCase):
 			self.assertFalse(is_catalog_only("_Test Catalog Variant"))
 
 	def test_the_product_page_and_cards_are_told(self) -> None:
-		info: Any = get_product_info_for_website(ITEM, skip_quotation_creation=True)
-		self.assertTrue(info.product_info["catalog_only"])
+		info = product_info_of(ITEM)
+		self.assertTrue(info["product_info"]["catalog_only"])
 		card = frappe._dict(item_code=ITEM, route="test-item")
-		ProductQuery().add_display_details([card], [], [])
+		add_display_details(card)
 		self.assertTrue(card.catalog_only)
 
 	def test_the_cart_refuses_it(self) -> None:

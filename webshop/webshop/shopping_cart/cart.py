@@ -158,7 +158,8 @@ def place_order():
 				"Website Item", {"item_code": item.item_code}, "website_warehouse"
 			)
 			is_stock_item = frappe.db.get_value("Item", item.item_code, "is_stock_item")
-			if item.get("is_preorder"):  # fork (pre-orders): sold out of stock as a pre-order
+			# fork (pre-orders): sold out of stock as a pre-order
+			if cast("Document", item).get("is_preorder"):
 				continue
 
 			if is_stock_item:
@@ -393,7 +394,8 @@ def decorate_quotation_doc(doc):
 				fields = fields[2:]
 
 		d.update(frappe.db.get_value("Website Item", {"item_code": item_code}, fields, as_dict=True))
-		d.route = public_route(d.get("route"))  # fork (multi-store): linked at its path on this host
+		# fork (multi-store): linked at its path on this host
+		d.route = public_route(cast("str | None", cast("Document", d).get("route")))
 
 		website_warehouse = frappe.get_cached_value(
 			"Website Item", {"item_code": item_code}, "website_warehouse"
@@ -488,7 +490,7 @@ def update_party(fullname, company_name=None, mobile_no=None, phone=None):
 			qdoc.save()
 
 
-def apply_cart_settings(party=None, quotation=None):
+def apply_cart_settings(party: object = None, quotation: "Quotation | None" = None) -> None:
 	if not party:
 		party = get_party()
 	if not quotation:
@@ -578,7 +580,7 @@ def get_party(user=None):
 	if not user:
 		user = frappe.session.user
 	if user == "Guest":  # fork (guest catalogue): no party, so a signed-out visitor never makes a Customer
-		return frappe._dict()
+		return cast("frappe._dict[str, object]", frappe._dict())
 
 	contact_name = get_contact_name(user)
 	party = None
@@ -807,7 +809,7 @@ def apply_coupon_code(applied_code, applied_referral_sales_partner):
 	# fork (multi-store): codes are unique per store; a cart applies only its store's codes and codes with no store
 	coupon_list = frappe.get_all(
 		"Coupon Code",
-		filters={"coupon_code": applied_code},
+		filters={"coupon_code": cast("str", applied_code)},
 		or_filters=coupon_store_filters(cast("str | None", get_shopping_cart_settings().get("webshop_store"))),
 	)
 	if not coupon_list:

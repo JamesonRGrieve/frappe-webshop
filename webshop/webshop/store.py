@@ -28,12 +28,12 @@ if TYPE_CHECKING:
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from frappe.model.document import Document
 	from frappe.types import DF
-	from webshop.webshop.doctype.webshop_settings.webshop_settings import WebshopSettings
 	from webshop.webshop.doctype.webshop_store.webshop_store import WebshopStore
 	from webshop.webshop.doctype.website_item_store.website_item_store import WebsiteItemStore
 
-	class StoreSettings(WebshopSettings):
-		"""Webshop Settings as a store sees them: its business fields overlaid (``STORE_FIELDS``)."""
+	class StoreSettings(Document):
+		"""Webshop Settings as a store sees them: its business fields overlaid (``STORE_FIELDS``). Stands in for
+		``WebshopSettings``, of which it declares the one method the fork calls."""
 
 		enabled: DF.Check
 		company: DF.Link
@@ -52,6 +52,8 @@ if TYPE_CHECKING:
 		show_contact_us_button: DF.Check
 		order_terms: DF.TextEditor | None
 		webshop_store: DF.Link | None
+
+		def validate_price_list_exchange_rate(self) -> None: ...
 
 
 ORDER_STORE_FIELD = {

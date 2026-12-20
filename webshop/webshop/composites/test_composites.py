@@ -21,6 +21,8 @@ from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website
 from webshop.webshop.shopping_cart import cart
 
 if TYPE_CHECKING:
+	from unittest.mock import AsyncMock, MagicMock, _patch
+
 	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from frappe.model.document import Document
 	from webshop.webshop.composites.fields import CompositeDocument, CompositeLine
@@ -71,6 +73,7 @@ class TestComposites(FrappeTestCase):
 	web_item_name: str
 	web_item_title: str
 	cart: "Quotation"
+	patches: list["_patch[MagicMock | AsyncMock]"]
 
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")

@@ -6,7 +6,7 @@ query, SQL search, the product page and cart validation; an item in none of a st
 The request → store resolver belongs to another app (frappe-public-site-router), so these tests substitute
 only that seam, patching each module that binds ``get_current_store`` by name."""
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
@@ -14,6 +14,7 @@ from frappe.tests.utils import FrappeTestCase
 
 # Imported before any patch, as in test_coupon_code_store: Frappe imports doc_event modules lazily and this one
 # binds get_current_store by name, so a first import inside a patch would keep the mock for good.
+from webshop.tests.typed_helpers import item_page_context, listed_items, product_data
 from webshop.webshop.crud_events.quotation import validate_shopping_cart_items
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
 from webshop.webshop.doctype.webshop_store.test_webshop_store import make_store
@@ -21,6 +22,8 @@ from webshop.webshop.shopping_cart.cart import update_cart
 from webshop.webshop.store import sells_in_store, store_website_items
 
 if TYPE_CHECKING:
+	from unittest.mock import AsyncMock, MagicMock, _patch
+
 	from webshop.webshop.doctype.website_item.website_item import WebsiteItem
 
 test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchange", "Item"]
@@ -42,7 +45,9 @@ class on_store:
 	"""Every store resolver answers ``store``, as on that store's host."""
 
 	def __init__(self, store: str) -> None:
-		self.patches = [patch(name, return_value=store) for name in RESOLVERS]
+		self.patches: list[_patch[MagicMock | AsyncMock]] = [
+			patch(name, return_value=store) for name in RESOLVERS
+		]
 
 	def __enter__(self) -> None:
 		for p in self.patches:
@@ -107,34 +112,29 @@ class TestWebsiteItemStores(FrappeTestCase):
 				self.assertEqual(sells_in_store(self.web_item, store), expected)
 
 	def test_the_listing_query_shows_it_in_each_of_its_stores_only(self) -> None:
-		from webshop.webshop.product_data_engine.query import ProductQuery
-
 		def listed(store: str) -> list[str]:
 			with on_store(store):
-				result: Any = ProductQuery().query(attributes={}, fields={})
-				return [row.get("item_code") for row in result["items"]]
+				return [str(row.get("item_code")) for row in listed_items()["items"]]
 
 		self.assertIn(ITEM, listed(HUB))
 		self.assertIn(ITEM, listed(OUTLET))
 		self.assertNotIn(ITEM, listed(OTHER))
 
 	def test_sql_search_finds_it_in_each_of_its_stores_only(self) -> None:
-		from webshop.templates.pages.product_search import get_product_data
-
 		item_name = frappe.db.get_value("Website Item", self.web_item_name, "item_name")
 
 		def found(store: str) -> list[str]:
 			with on_store(store):
-				rows: Any = get_product_data(search=item_name, limit=100)
-				return [row.item_code for row in rows]
+				rows = product_data(cast("str | None", item_name), 100)
+				return [str(row.item_code) for row in rows]
 
 		self.assertIn(ITEM, found(OUTLET))
 		self.assertNotIn(ITEM, found(OTHER))
 
 	def test_another_store_does_not_serve_its_page(self) -> None:
-		page_context: Any = frappe._dict()
+		page_context: frappe._dict[str, object] = frappe._dict()
 		with on_store(OTHER), self.assertRaises(frappe.PageDoesNotExistError):
-			self.web_item.get_context(page_context)
+			item_page_context(self.web_item, page_context)
 
 	def test_a_further_store_s_cart_takes_it_and_an_unrelated_store_s_refuses_it(self) -> None:
 		if not frappe.db.exists("User", CART_USER):

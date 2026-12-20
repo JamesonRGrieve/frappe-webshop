@@ -16,6 +16,7 @@ from erpnext.stock.doctype.stock_entry.stock_entry_utils import make_stock_entry
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils.data import add_months, getdate, nowdate
 from webshop.patches.add_subscriptions import execute as run_subscriptions_patch
+from webshop.tests.typed_helpers import process_subscription
 from webshop.webshop.composites.fields import COMPOSITE_ID, COMPOSITE_ITEM, UNIT_QTY
 from webshop.webshop.composites.test_composites import BASE, EXTRA, PC, make_composite
 from webshop.webshop.doctype.webshop_store.test_coupon_code_store import website_item_of
@@ -261,7 +262,7 @@ class TestSubscriptions(FrappeTestCase):
 		order = plan_order(qty=100000)
 		subscription = subscription_of(order)
 		name = str(subscription.name)
-		subscription.process(posting_date=subscription.start_date)
+		process_subscription(subscription, subscription.start_date)
 		invoice = frappe.db.get_value("Sales Invoice", {"subscription": name, "docstatus": 1})
 		self.assertTrue(invoice)
 		filters = {"against_sales_invoice": invoice}
@@ -288,7 +289,7 @@ class TestSubscriptions(FrappeTestCase):
 		order = plan_order()
 		make_stock_entry(item_code=ITEM, target=str(plan_lines(order)[0].warehouse), qty=10, basic_rate=50)
 		subscription = subscription_of(order)
-		subscription.process(posting_date=subscription.start_date)
+		process_subscription(subscription, subscription.start_date)
 		invoice = frappe.db.get_value("Sales Invoice", {"subscription": subscription.name, "docstatus": 1})
 		note = frappe.db.get_value("Delivery Note Item", {"against_sales_invoice": invoice}, "parent")
 		self.assertEqual(frappe.db.get_value("Delivery Note", str(note), "docstatus"), 1)
@@ -301,7 +302,7 @@ class TestSubscriptions(FrappeTestCase):
 			patch.object(plans, "short_lines", return_value=[]),
 			patch.object(plans, "submit_note", return_value="_Test refusal"),
 		):
-			subscription.process(posting_date=subscription.start_date)
+			process_subscription(subscription, subscription.start_date)
 		invoice = frappe.db.get_value("Sales Invoice", {"subscription": subscription.name, "docstatus": 1})
 		note = frappe.db.get_value("Delivery Note Item", {"against_sales_invoice": invoice}, "parent")
 		self.assertEqual(frappe.db.get_value("Delivery Note", str(note), "docstatus"), 0)
