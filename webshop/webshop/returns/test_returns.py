@@ -165,14 +165,14 @@ class TestReturns(FrappeTestCase):
 		doc.status = "Received"
 		doc.save()
 		(returned,) = (doc.return_delivery_notes or "").split("\n")
-		ret = cast("DeliveryNote", frappe.get_doc("Delivery Note", returned))
+		ret = frappe.get_doc("Delivery Note", returned)
 		self.assertEqual((ret.is_return, ret.return_against, ret.docstatus), (1, dn.name, 1))
 		self.assertEqual(ret.items[0].qty, -3)
 		self.assertEqual(stock(), before + 3)
 		doc.status = "Refunded"
 		doc.save()
 		(credit,) = (doc.credit_notes or "").split("\n")
-		note = cast("SalesInvoice", frappe.get_doc("Sales Invoice", credit))
+		note = frappe.get_doc("Sales Invoice", credit)
 		self.assertEqual((note.is_return, note.return_against, note.update_stock), (1, si.name, 0))
 		self.assertEqual(note.items[0].qty, -3)
 		self.assertEqual(stock(), before + 3, "the credit note doesn't move stock again")

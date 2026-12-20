@@ -44,7 +44,6 @@ from webshop.webshop.subscriptions.fields import SELLING_PLANS, SUBSCRIPTION_ORD
 if TYPE_CHECKING:
 	from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice
 	from erpnext.accounts.doctype.subscription.subscription import Subscription
-	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from erpnext.stock.doctype.delivery_note.delivery_note import DeliveryNote
 	from frappe.model.document import Document
 	from webshop.webshop.doctype.webshop_selling_plan.webshop_selling_plan import WebshopSellingPlan
@@ -362,7 +361,7 @@ def cancel_subscriptions(doc: "Document", _method: str | None = None) -> None:
 	"""Sales Order ``on_cancel``: the subscriptions it started are cancelled."""
 	filters = {SUBSCRIPTION_ORDER: doc.name, "status": ["!=", "Cancelled"]}
 	for name in frappe.get_all("Subscription", filters=filters, pluck="name"):
-		subscription: Subscription = cast("Subscription", frappe.get_doc("Subscription", name))
+		subscription: Subscription = frappe.get_doc("Subscription", name)
 		subscription.flags.ignore_permissions = True
 		subscription.cancel_subscription()
 
@@ -378,7 +377,7 @@ def deliver_renewal(doc: "Document", _method: str | None = None) -> str | None:
 	order_name = frappe.db.get_value("Subscription", invoice.subscription, SUBSCRIPTION_ORDER)
 	if not order_name:
 		return None
-	if not any(is_stock_item(row.item_code) for row in invoice.items):
+	if not any(is_stock_item(cast("str", row.item_code)) for row in invoice.items):
 		return None
 	order = frappe.get_doc("Sales Order", str(order_name))
 	warehouses = {row.item_code: row.warehouse for row in cast("PlanDocument", order).items if row.warehouse}

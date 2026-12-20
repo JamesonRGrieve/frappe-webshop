@@ -90,14 +90,18 @@ def check_eligibility(coupon: LimitedCouponCode, customer: str | None, emails: s
 	customers = {row.customer for row in coupon.eligible_customers}
 	if customers and customer not in customers:
 		frappe.throw(
-			_("Coupon code {0} is only for certain customers.").format(frappe.bold(coupon.coupon_code)),
+			_("Coupon code {0} is only for certain customers.").format(
+				frappe.bold(cast("str", coupon.coupon_code))
+			),
 			CouponNotEligibleError,
 			title=_("Coupon Not Eligible"),
 		)
 	patterns = email_patterns(coupon.eligible_emails)
 	if patterns and not any(email_matches(pattern, email) for pattern in patterns for email in emails):
 		frappe.throw(
-			_("Coupon code {0} is only for certain email addresses.").format(frappe.bold(coupon.coupon_code)),
+			_("Coupon code {0} is only for certain email addresses.").format(
+				frappe.bold(cast("str", coupon.coupon_code))
+			),
 			CouponNotEligibleError,
 			title=_("Coupon Not Eligible"),
 		)

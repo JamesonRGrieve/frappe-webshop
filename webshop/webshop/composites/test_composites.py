@@ -55,7 +55,7 @@ def make_composite() -> "Document":
 
 def draft_cart(lines: list[dict[str, object]] | None = None) -> "Quotation":
 	"""A saved draft Quotation standing in for the cart, of ``lines`` (one _Test Item 2 unless given)."""
-	quotation: Quotation = make_quotation(item_code=EXTRA, qty=1, do_not_save=True)
+	quotation: Quotation = cast("Quotation", make_quotation(item_code=EXTRA, qty=1, do_not_save=True))
 	if lines is not None:
 		quotation.set("items", lines)
 	return quotation.insert()

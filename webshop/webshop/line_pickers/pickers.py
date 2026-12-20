@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 	from collections.abc import Iterable
 
 	from frappe.model.document import Document
+	from webshop.webshop.product_options.fields import OptionLine
 
 HOOK = "webshop_line_pickers"
 
@@ -123,7 +124,7 @@ def refuse_second_pick(lines: "Iterable[Line]", item_code: str, picks: dict[str,
 	frappe.throw(message.format(frappe.bold(item_code), setting), title=_("Already in the Cart"))
 
 
-def webshop_line_picks(row: "Document") -> list[Pick]:
+def webshop_line_picks(row: "Document | OptionLine") -> list[Pick]:
 	"""Jinja (the cart and order rows): the line's picks, each as its picker's label and the option's (the value
 	itself when its option is gone)."""
 	shown: list[Pick] = []
@@ -136,7 +137,7 @@ def webshop_line_picks(row: "Document") -> list[Pick]:
 	return shown
 
 
-def webshop_line_fields(row: "Document") -> str:
+def webshop_line_fields(row: "Document | OptionLine") -> str:
 	"""Jinja (the cart row): the line's picks as the JSON ``update_cart`` takes back, or "" for none."""
 	fields = {
 		picker["field"]: str(row.get(picker["field"]))

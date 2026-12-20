@@ -23,6 +23,7 @@ from webshop.webshop.doctype.website_item import website_item
 from webshop.webshop.shopping_cart import cart
 
 if TYPE_CHECKING:
+	from erpnext.selling.doctype.quotation.quotation import Quotation
 	from webshop.webshop.doctype.website_item.website_item import WebsiteItem
 
 test_dependencies = ["Price List", "Customer Group", "Currency Exchange", "Item", "Item Group"]
@@ -62,7 +63,7 @@ class TestStorePages(FrappeTestCase):
 	def test_order_page_checkout_is_the_orders_store(self):
 		from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 
-		quotation: Any = make_quotation(company="_Test Company", do_not_submit=True)
+		quotation: Quotation = cast("Quotation", make_quotation(company="_Test Company", do_not_submit=True))
 		if quotation.is_new():
 			quotation.insert(ignore_permissions=True)
 		frappe.form_dict.update({"doctype": "Quotation", "name": quotation.name})

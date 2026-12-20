@@ -3,7 +3,7 @@
 refused on adding and on checkout with the item's row, an allowed cart saved, and desk quotations left alone.
 Upstream's own cart check (a Website Item for every line) is stood down: the test items aren't published."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 import frappe
@@ -45,7 +45,7 @@ class TestCartItemChecks(FrappeTestCase):
 		self.cart = self.new_cart()
 
 	def new_cart(self) -> "Quotation":
-		doc: Quotation = make_quotation(qty=1, do_not_save=True)
+		doc: Quotation = cast("Quotation", make_quotation(qty=1, do_not_save=True))
 		doc.order_type = "Shopping Cart"
 		return doc
 

@@ -57,4 +57,4 @@ def flag_preorder_lines(doc: "Document", _method: str | None = None) -> None:
 	for row in quotation.items:
 		preorder = is_preorder(row.item_code)
 		row.set(IS_PREORDER, 1 if preorder else 0)
-		row.set(AVAILABLE_ON, available_on(row.item_code) if preorder else None)
+		row.set(AVAILABLE_ON, available_on(cast("str", row.item_code)) if preorder else None)

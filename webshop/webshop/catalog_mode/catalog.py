@@ -40,7 +40,7 @@ def refuse_catalog_items(doc: "Document", _method: str | None = None) -> None:
 		if is_catalog_only(row.item_code):
 			frappe.throw(
 				_("Row #{0}: Item {1} can't be ordered online; please contact us about it.").format(
-					row.idx, frappe.bold(row.item_code)
+					row.idx, frappe.bold(cast("str", row.item_code))
 				),
 				title=_("Not Sold Online"),
 			)

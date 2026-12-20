@@ -41,7 +41,7 @@ def refusal(cart: "Quotation") -> str | None:
 	customer = customer_of(cart)
 	for line in cart.items:
 		for check in registered:
-			message = check(line.item_code, cart=cart, customer=customer)
+			message = check(cast("str", line.item_code), cart=cart, customer=customer)
 			if message:
 				return _("Row #{0}: {1}").format(line.idx, message)
 	return None

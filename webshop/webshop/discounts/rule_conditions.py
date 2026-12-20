@@ -136,7 +136,7 @@ def in_schedule(rule: LimitedPricingRule, doc: SellingDocument) -> bool:
 	if not windows:
 		return True
 	dated = doc.get("transaction_date") or doc.get("posting_date") or nowdate()
-	date = cast("datetime.date", getdate(cast("str | datetime.date", dated)))
+	date = getdate(cast("str | datetime.date", dated))
 	at = now_datetime().time() if date == getdate(nowdate()) else None
 	return any(in_window(window, date, at) for window in windows)
 

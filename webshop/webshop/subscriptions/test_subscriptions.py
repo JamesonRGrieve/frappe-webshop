@@ -148,7 +148,7 @@ def plan_order(qty: float = 2, options: str | None = None) -> "SalesOrder":
 
 
 def cart_quotation() -> "Quotation":
-	quotation: Quotation = make_quotation(item_code=ITEM, qty=1, do_not_submit=True)
+	quotation: Quotation = cast("Quotation", make_quotation(item_code=ITEM, qty=1, do_not_submit=True))
 	return quotation
 
 
@@ -156,7 +156,7 @@ def plan_document(currency: str, **line: object) -> tuple[PlanDocument, PlanLine
 	"""An unsaved Quotation in ``currency`` with one _Test Item line on the plan, ``line`` changed; and the line."""
 	row = {"idx": 1, "item_code": ITEM, LINE_PLAN: SELLING_PLAN, **line}
 	doc = cast("PlanDocument", frappe.get_doc({"doctype": "Quotation", "currency": currency, "items": [row]}))
-	return doc, cast("PlanLine", doc.items[0])
+	return doc, doc.items[0]
 
 
 def plan_lines(doc: object) -> list[PlanLine]:
