@@ -6,7 +6,7 @@ re-validates its stores. Redisearch, the payment gateway and the page bodies pas
 
 import importlib
 from collections.abc import Sequence
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock, patch
 
@@ -31,8 +31,8 @@ test_dependencies: list[str] = ["Price List", "Customer Group", "Currency Exchan
 STORE = "_Test Store Pages"
 ITEM = "_Test Item"
 PRICE_LIST = "_Test Price List India"
-all_products = importlib.import_module("webshop.www.all-products.index")
-shop_by_category = importlib.import_module("webshop.www.shop-by-category.index")
+all_products: ModuleType = importlib.import_module("webshop.www.all-products.index")
+shop_by_category: ModuleType = importlib.import_module("webshop.www.shop-by-category.index")
 
 
 class Stop(Exception):
@@ -49,6 +49,8 @@ def same(rows: list[Any]) -> list[Any]:
 
 
 class TestStorePages(FrappeTestCase):
+	store: WebshopStore
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.store = make_store(
@@ -63,7 +65,7 @@ class TestStorePages(FrappeTestCase):
 	def test_order_page_checkout_is_the_orders_store(self) -> None:
 		from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 
-		quotation: Quotation = cast("Quotation", make_quotation(company="_Test Company", do_not_submit=True))
+		quotation: Quotation = make_quotation(company="_Test Company", do_not_submit=True)
 		if quotation.is_new():
 			quotation.insert(ignore_permissions=True)
 		frappe.form_dict.update({"doctype": "Quotation", "name": quotation.name})

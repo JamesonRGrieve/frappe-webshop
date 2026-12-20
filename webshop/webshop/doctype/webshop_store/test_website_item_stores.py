@@ -56,6 +56,8 @@ class on_store:
 
 
 class TestWebsiteItemStores(FrappeTestCase):
+	web_item_name: str
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		settings = frappe.get_doc("Webshop Settings")

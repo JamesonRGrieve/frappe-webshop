@@ -143,6 +143,8 @@ def invoice(customer: str, code: str, submit: bool = True) -> "SalesInvoice":
 
 
 class TestCouponLimits(FrappeTestCase):
+	rule: "LimitedPricingRule"
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		make_customer(ALICE, "alice@example.com")

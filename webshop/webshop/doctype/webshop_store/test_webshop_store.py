@@ -64,7 +64,7 @@ def make_store(name: str, company: str, price_list: str, **extra: object) -> "We
 def make_store_quotation(store: str) -> "Quotation":
 	from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 
-	quotation: Quotation = cast("Quotation", make_quotation(company="_Test Company", do_not_submit=True))
+	quotation: Quotation = make_quotation(company="_Test Company", do_not_submit=True)
 	quotation.set("webshop_store", store)
 	if quotation.is_new():
 		quotation.insert(ignore_permissions=True)
@@ -82,6 +82,8 @@ def drop_prefix(route: str) -> str:
 
 
 class TestWebshopStore(FrappeTestCase):
+	store: "WebshopStore"
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		settings = frappe.get_doc("Webshop Settings")

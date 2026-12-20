@@ -19,7 +19,7 @@ they never add up.
 webshop cart's, and every Quotation, Sales Order and Sales Invoice."""
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import frappe
 from frappe.utils.data import flt
@@ -142,7 +142,7 @@ class ShippingItems:
 
 	def __init__(self, rows: "Iterable[WebshopShippingDiscountItem | WebshopDiscountItem]") -> None:
 		listed = list(rows)
-		self.items = {row.item_code for row in listed if row.item_code}
+		self.items: set[str] = {row.item_code for row in listed if row.item_code}
 		self.groups: set[str] = set()
 		for group in {row.item_group for row in listed if row.item_group}:
 			self.groups.add(group)
@@ -152,7 +152,10 @@ class ShippingItems:
 	def includes(self, item_code: str) -> bool:
 		if item_code in self.items:
 			return True
-		variant_of, group = frappe.get_cached_value("Item", item_code, ["variant_of", "item_group"])
+		variant_of, group = cast(
+			"tuple[str | None, str | None]",
+			frappe.get_cached_value("Item", item_code, ["variant_of", "item_group"]),
+		)
 		return variant_of in self.items or group in self.groups
 
 

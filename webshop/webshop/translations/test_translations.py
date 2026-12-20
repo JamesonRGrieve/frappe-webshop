@@ -27,6 +27,8 @@ TRANSLATION = "_Test Lampe"
 
 
 class TestTranslations(FrappeTestCase):
+	language: str
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		self.language = frappe.local.lang

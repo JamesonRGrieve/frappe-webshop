@@ -53,7 +53,7 @@ def make_cart(store: str | None = None, email: str = EMAIL, hours_ago: int = 30)
 	"""A cart Quotation of ``email``, last changed ``hours_ago``."""
 	from erpnext.selling.doctype.quotation.test_quotation import make_quotation
 
-	quotation: Quotation = cast("Quotation", make_quotation(company="_Test Company", do_not_save=True))
+	quotation: Quotation = make_quotation(company="_Test Company", do_not_save=True)
 	quotation.update({"contact_email": email, "webshop_store": store})
 	quotation.insert()
 	quotation.db_set("order_type", "Shopping Cart", update_modified=False)

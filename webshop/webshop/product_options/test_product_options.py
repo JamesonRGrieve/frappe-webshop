@@ -71,7 +71,7 @@ def file_url(file: File) -> str:
 
 
 def new_quotation(qty: float) -> "Quotation":
-	quotation: Quotation = cast("Quotation", make_quotation(qty=qty, do_not_save=True))
+	quotation: Quotation = make_quotation(qty=qty, do_not_save=True)
 	return quotation
 
 

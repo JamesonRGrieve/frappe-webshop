@@ -91,7 +91,7 @@ def picked(day: str) -> str:
 class TestLinePickers(FrappeTestCase):
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
-		self.cart: Quotation = cast("Quotation", make_quotation(qty=1, do_not_save=True))
+		self.cart: Quotation = make_quotation(qty=1, do_not_save=True)
 		self.cart.insert()
 
 	def tearDown(self) -> None:

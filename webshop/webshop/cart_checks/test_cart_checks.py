@@ -4,7 +4,7 @@ refused on adding and on checkout with the item's row, an allowed cart saved, an
 Upstream's own cart check (a Website Item for every line) is stood down: the test items aren't published."""
 
 from contextlib import AbstractContextManager
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import frappe
@@ -37,6 +37,8 @@ def registered(*paths: str) -> list[str]:
 
 
 class TestCartItemChecks(FrappeTestCase):
+	cart: "Quotation"
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		SEEN.clear()
@@ -46,7 +48,7 @@ class TestCartItemChecks(FrappeTestCase):
 		self.cart = self.new_cart()
 
 	def new_cart(self) -> "Quotation":
-		doc: Quotation = cast("Quotation", make_quotation(qty=1, do_not_save=True))
+		doc: Quotation = make_quotation(qty=1, do_not_save=True)
 		doc.order_type = "Shopping Cart"
 		return doc
 

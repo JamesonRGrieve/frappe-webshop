@@ -55,13 +55,17 @@ def make_composite() -> "Document":
 
 def draft_cart(lines: list[dict[str, object]] | None = None) -> "Quotation":
 	"""A saved draft Quotation standing in for the cart, of ``lines`` (one _Test Item 2 unless given)."""
-	quotation: Quotation = cast("Quotation", make_quotation(item_code=EXTRA, qty=1, do_not_save=True))
+	quotation: Quotation = make_quotation(item_code=EXTRA, qty=1, do_not_save=True)
 	if lines is not None:
 		quotation.set("items", lines)
 	return quotation.insert()
 
 
 class TestComposites(FrappeTestCase):
+	web_item_name: str
+	web_item_title: str
+	cart: "Quotation"
+
 	def setUp(self) -> None:
 		frappe.set_user("Administrator")
 		# A part may also be in the cart on its own line, or in another composite: the same item on several lines.

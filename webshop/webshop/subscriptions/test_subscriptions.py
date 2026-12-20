@@ -148,7 +148,7 @@ def plan_order(qty: float = 2, options: str | None = None) -> "SalesOrder":
 
 
 def cart_quotation() -> "Quotation":
-	quotation: Quotation = cast("Quotation", make_quotation(item_code=ITEM, qty=1, do_not_submit=True))
+	quotation: Quotation = make_quotation(item_code=ITEM, qty=1, do_not_submit=True)
 	return quotation
 
 
