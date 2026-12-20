@@ -37,7 +37,9 @@ def is_preorder(item_code: str | None) -> bool:
 	terms = preorder_terms(item_code) if item_code else None
 	if not (terms and terms.get(ALLOW_PREORDER)):
 		return False
-	stock: StockLevel = cast("StockLevel", get_web_item_qty_in_stock(cast("str", item_code), "website_warehouse"))
+	stock: StockLevel = cast(
+		"StockLevel", get_web_item_qty_in_stock(cast("str", item_code), "website_warehouse")
+	)
 	return bool(stock.is_stock_item and not stock.in_stock)
 
 

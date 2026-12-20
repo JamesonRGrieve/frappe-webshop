@@ -59,8 +59,7 @@ def price_list_impact(doc: object) -> None:
 
 
 def payment_authorized(request: "Document", status: str) -> str | None:
-	authorized = cast("PaymentRequest", request).on_payment_authorized
-	return cast("Callable[[str], str | None]", authorized)(status)
+	return cast("Callable[[str], str | None]", cast("PaymentRequest", request).on_payment_authorized)(status)
 
 
 def gateway_details(args: object) -> object:
@@ -69,7 +68,8 @@ def gateway_details(args: object) -> object:
 
 def item_page_context(item: "Document", context: object) -> None:
 	"""The Website Item's page context builder."""
-	cast("Callable[[object], None]", cast("WebsiteItem", item).get_context)(context)
+	page: WebsiteItem = cast("WebsiteItem", item)
+	cast("Callable[[object], None]", page.get_context)(context)
 
 
 def item_metatags(item: "Document", context: "MetatagsContext") -> None:
