@@ -126,6 +126,7 @@ class TestStorePages(FrappeTestCase):
 			raise Stop
 
 		quotation = attrs(terms=None, flags=attrs(), submit=submit)
+		quotation.set = quotation.__setitem__
 		settings = attrs(company="_Test Company", webshop_store=STORE, order_terms="Ship it in")
 		with (
 			patch.object(cart, "_get_cart_quotation", return_value=quotation),
