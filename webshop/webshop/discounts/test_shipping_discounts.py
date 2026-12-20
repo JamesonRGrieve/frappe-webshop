@@ -294,7 +294,7 @@ class NoItems(ShippingItems):
 	def __init__(self) -> None:
 		super().__init__([])
 
-	def includes(self, item_code: str) -> bool:
+	def includes(self, item_code: str | None) -> bool:
 		return False
 
 
@@ -321,6 +321,11 @@ class TestShippingDiscountEdges(FrappeTestCase):
 
 	def test_no_shipping_address_ships_nowhere(self) -> None:
 		self.assertFalse(ships_to([zone("Canada")], unsaved_order()))
+
+	def test_a_line_with_no_item_is_not_included(self) -> None:
+		items = ShippingItems([])
+		self.assertFalse(items.includes(None))
+		self.assertFalse(items.includes(""))
 
 	def test_charge_without_by_net_total_and_weight(self) -> None:
 		doc = unsaved_order(

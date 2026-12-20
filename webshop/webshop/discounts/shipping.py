@@ -149,7 +149,10 @@ class ShippingItems:
 			subgroups: list[str] = get_descendants_of("Item Group", group)
 			self.groups.update(subgroups)
 
-	def includes(self, item_code: str) -> bool:
+	def includes(self, item_code: str | None) -> bool:
+		# A quotation's or invoice's line may be free text, with no Item.
+		if not item_code:
+			return False
 		if item_code in self.items:
 			return True
 		variant_of, group = cast(
