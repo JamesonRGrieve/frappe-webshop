@@ -19,6 +19,20 @@ from webshop.webshop.shopping_cart.cart import (
 )
 
 
+def as_administrator(fn):
+	"""Run a setup step as Administrator."""
+
+	def wrapper(**kwargs):
+		user = frappe.session.user
+		frappe.set_user("Administrator")
+		try:
+			return fn(**kwargs)
+		finally:
+			frappe.set_user(user)
+
+	return wrapper
+
+
 class TestShoppingCart(unittest.TestCase):
 	"""
 	Note:
@@ -75,6 +89,24 @@ class TestShoppingCart(unittest.TestCase):
 
 		quotation = validate_quotation(customer)
 		return quotation
+
+	def test_website_user_links_own_party_only(self):
+		email = "test_contact_links@example.com"
+		self.create_user_if_not_exists(email)
+		frappe.set_user(email)
+		contact = {"doctype": "Contact", "first_name": "_Test Contact Links", "email_ids": [{"email_id": email}]}
+		link = {"link_doctype": "Customer", "link_name": "_Test Customer 2"}
+		self.assertRaises(frappe.PermissionError, frappe.get_doc({**contact, "links": [link]}).insert)
+
+		doc = frappe.get_doc(contact).insert()
+		doc.append("links", link)
+		self.assertRaises(frappe.PermissionError, doc.save)
+
+		frappe.delete_doc("Contact", doc.name, ignore_permissions=True, force=True)
+		party = get_party()
+		self.assertNotEqual(party.name, "_Test Customer 2")
+		doc = frappe.get_doc({**contact, "links": [{**link, "link_name": party.name}]}).insert()
+		self.assertEqual(doc.links[0].link_name, party.name)
 
 	def test_add_to_cart(self):
 		self.login_as_customer("test_contact_two_customer@example.com", "_Test Contact 2 For _Test Customer")
@@ -343,6 +375,7 @@ class TestShoppingCart(unittest.TestCase):
 		user.add_roles("Customer")
 
 
+@as_administrator
 def create_address_and_contact(**kwargs):
 	if not frappe.db.get_value("Address", {"address_title": kwargs.get("address_title")}):
 		frappe.get_doc(

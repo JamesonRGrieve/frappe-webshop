@@ -39,6 +39,9 @@ doctype_js = {
 }
 
 doc_events = {
+	"Contact": {
+		"validate": ["webshop.webshop.crud_events.contact.validate_links.execute"],
+	},
 	"Item": {
 		"on_update": [
 			"webshop.webshop.crud_events.item.update_website_item.execute",
