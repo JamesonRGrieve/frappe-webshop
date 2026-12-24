@@ -94,7 +94,11 @@ class TestShoppingCart(unittest.TestCase):
 		email = "test_contact_links@example.com"
 		self.create_user_if_not_exists(email)
 		frappe.set_user(email)
-		contact = {"doctype": "Contact", "first_name": "_Test Contact Links", "email_ids": [{"email_id": email}]}
+		contact = {
+			"doctype": "Contact",
+			"first_name": "_Test Contact Links",
+			"email_ids": [{"email_id": email}],
+		}
 		link = {"link_doctype": "Customer", "link_name": "_Test Customer 2"}
 		self.assertRaises(frappe.PermissionError, frappe.get_doc({**contact, "links": [link]}).insert)
 
